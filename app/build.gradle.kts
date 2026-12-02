@@ -30,13 +30,39 @@ android {
         applicationId = "sound.gplayeraudio"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 3
+        versionName = "2.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val supportUrl = localProperties.getProperty("SUPPORT_URL") ?: ""
         buildConfigField("String", "SUPPORT_URL", "\"$supportUrl\"")
+
+
+        val privacyRu = localProperties.getProperty("PRIVACY_POLICY_URL_RU") ?: ""
+        val privacyEn = localProperties.getProperty("PRIVACY_POLICY_URL_EN") ?: ""
+        buildConfigField("String", "PRIVACY_POLICY_URL_RU", "\"$privacyRu\"")
+        buildConfigField("String", "PRIVACY_POLICY_URL_EN", "\"$privacyEn\"")
+
+
+
+        val sourceCodeUrl = localProperties.getProperty("SOURCE_CODE_URL") ?: ""
+        buildConfigField("String", "SOURCE_CODE_URL", "\"$sourceCodeUrl\"")
+
+        val supportCloudTipsUrl = localProperties.getProperty("SUPPORT_CLOUDTIPS_URL") ?: ""
+        val supportYooKassaUrl = localProperties.getProperty("SUPPORT_YOOKASSA_URL") ?: ""
+        buildConfigField("String", "SUPPORT_CLOUDTIPS_URL", "\"$supportCloudTipsUrl\"")
+        buildConfigField("String", "SUPPORT_YOOKASSA_URL", "\"$supportYooKassaUrl\"")
+
+        val walletUsdtBep20 = localProperties.getProperty("WALLET_USDT_BEP20") ?: ""
+        val walletLtc = localProperties.getProperty("WALLET_LTC") ?: ""
+        val walletSol = localProperties.getProperty("WALLET_SOL") ?: ""
+        buildConfigField("String", "WALLET_USDT_BEP20", "\"$walletUsdtBep20\"")
+        buildConfigField("String", "WALLET_LTC", "\"$walletLtc\"")
+        buildConfigField("String", "WALLET_SOL", "\"$walletSol\"")
+
+
     }
+
 
     buildTypes {
         release {

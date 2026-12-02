@@ -1,7 +1,5 @@
 package sound.gplayeraudio.ui.components
 
-
-
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -18,6 +16,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -39,12 +39,14 @@ fun PlayerProgressSlider(
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val inactiveColor = MaterialTheme.colorScheme.surfaceVariant
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val wavePath = remember { Path() }
 
     when (style) {
         PlayerSliderStyle.CLASSIC -> {
             Slider(
                 value = value.coerceIn(0f, 1f),
-                onValueChange = onValueChange,
+                onValueChange = currentOnValueChange,
                 colors = SliderDefaults.colors(
                     thumbColor = primaryColor,
                     activeTrackColor = primaryColor,
@@ -75,14 +77,14 @@ fun PlayerProgressSlider(
                     .pointerInput(Unit) {
                         detectTapGestures { offset ->
                             val newProgress = (offset.x / size.width).coerceIn(0f, 1f)
-                            onValueChange(newProgress)
+                            currentOnValueChange(newProgress)
                         }
                     }
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { change, _ ->
                             change.consume()
                             val newProgress = (change.position.x / size.width).coerceIn(0f, 1f)
-                            onValueChange(newProgress)
+                            currentOnValueChange(newProgress)
                         }
                     }
             ) {
@@ -107,20 +109,20 @@ fun PlayerProgressSlider(
 
                 val waveEndX = (progressX - thumbGap).coerceAtLeast(0f)
                 if (waveEndX > 0f) {
-                    val path = Path()
+                    wavePath.reset()
                     val amplitude = if (isPlaying) 3.2.dp.toPx() else 2.5.dp.toPx()
                     val wavelength = 36.dp.toPx()
                     val frequency = (2f * PI / wavelength).toFloat()
 
-                    path.moveTo(0f, centerY + amplitude * sin(currentPhase))
+                    wavePath.moveTo(0f, centerY + amplitude * sin(currentPhase))
                     var x = 2f
                     while (x <= waveEndX) {
                         val y = centerY + amplitude * sin(x * frequency + currentPhase)
-                        path.lineTo(x, y)
+                        wavePath.lineTo(x, y)
                         x += 2f
                     }
                     drawPath(
-                        path = path,
+                        path = wavePath,
                         color = primaryColor,
                         style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                     )
@@ -144,14 +146,14 @@ fun PlayerProgressSlider(
                     .pointerInput(Unit) {
                         detectTapGestures { offset ->
                             val newProgress = (offset.x / size.width).coerceIn(0f, 1f)
-                            onValueChange(newProgress)
+                            currentOnValueChange(newProgress)
                         }
                     }
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { change, _ ->
                             change.consume()
                             val newProgress = (change.position.x / size.width).coerceIn(0f, 1f)
-                            onValueChange(newProgress)
+                            currentOnValueChange(newProgress)
                         }
                     }
             ) {

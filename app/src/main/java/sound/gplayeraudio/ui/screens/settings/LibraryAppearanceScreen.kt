@@ -1,12 +1,12 @@
 package sound.gplayeraudio.ui.screens.settings
 
-
-
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
@@ -22,7 +22,6 @@ import sound.gplayeraudio.model.MainTab
 import sound.gplayeraudio.ui.components.FloatingBottomIsland
 import sound.gplayeraudio.ui.theme.appString
 import kotlin.math.roundToInt
-
 @ExperimentalMaterial3Api
 @Composable
 fun LibraryAppearanceScreen(
@@ -35,6 +34,12 @@ fun LibraryAppearanceScreen(
     showNavLabels: Boolean,
     onShowNavLabelsChanged: (Boolean) -> Unit,
     showTrackCovers: Boolean,
+    showSearchButton: Boolean,
+    onShowSearchButtonChanged: (Boolean) -> Unit,
+    showRefreshButton: Boolean,
+    onShowRefreshButtonChanged: (Boolean) -> Unit,
+    autoRefreshLibrary: Boolean,
+    onAutoRefreshLibraryChanged: (Boolean) -> Unit,
     onShowTrackCoversChanged: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
@@ -73,7 +78,8 @@ fun LibraryAppearanceScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(top = 8.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -134,6 +140,7 @@ fun LibraryAppearanceScreen(
                     )
                 )
             }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -192,7 +199,6 @@ fun LibraryAppearanceScreen(
                     )
                 )
             }
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -233,7 +239,105 @@ fun LibraryAppearanceScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onShowSearchButtonChanged(!showSearchButton) }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text(
+                        text = appString(R.string.show_search_button),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = appString(R.string.show_search_button_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Switch(
+                    checked = showSearchButton,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onShowRefreshButtonChanged(!showRefreshButton) }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text(
+                        text = appString(R.string.show_refresh_button),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = appString(R.string.show_refresh_button_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Switch(
+                    checked = showRefreshButton,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onAutoRefreshLibraryChanged(!autoRefreshLibrary) }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text(
+                        text = appString(R.string.auto_refresh_library),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = appString(R.string.auto_refresh_library_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Switch(
+                    checked = autoRefreshLibrary,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
 
             Box(
                 modifier = Modifier

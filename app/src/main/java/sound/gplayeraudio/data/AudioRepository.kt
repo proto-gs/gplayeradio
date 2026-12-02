@@ -1,14 +1,25 @@
 package sound.gplayeraudio.data
 
-
 import android.content.ContentUris
 import android.content.Context
-import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.MediaStore
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import sound.gplayeraudio.model.AudioTrack
+import java.io.File
+
+private const val TAG = "AudioTrackStorage"
+private const val CACHE_FILE_NAME = "cached_tracks.json"
+private const val MIN_DURATION_MS = 10_000L
+
+private const val KEY_ID = "id"
+private const val KEY_URI = "uri"
+private const val KEY_TITLE = "title"
+private const val KEY_ARTIST = "artist"
+private const val KEY_DURATION = "duration"
+private const val KEY_ALBUM_ID = "albumId"
 
 fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
     val tracks = mutableListOf<AudioTrack>()
@@ -21,67 +32,111 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
         MediaStore.Audio.Media.ALBUM_ID
     )
 
-    val selection = "${MediaStore.Audio.Media.DURATION} >= 10000"
+    val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
+    val selectionArgs = arrayOf(MIN_DURATION_MS.toString())
     val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
 
+    try {
+        context.contentResolver.query(
+            collection,
+            projection,
+            selection,
+            selectionArgs,
+            sortOrder
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndex(MediaStore.Audio.Media._ID)
+            val titleColumn = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
+            val artistColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST)
+            val durationColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
+            val albumIdColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
 
-    context.contentResolver.query(collection, projection, selection, null, sortOrder)?.use { cursor ->
-    val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-        val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-        val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-        val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-        val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+            if (idColumn == -1) return emptyList()
 
-        while (cursor.moveToNext()) {
-            val id = cursor.getLong(idColumn)
-            val title = cursor.getString(titleColumn) ?: "Неизвестный трек"
-            val artist = cursor.getString(artistColumn) ?: "Неизвестный исполнитель"
-            val duration = cursor.getLong(durationColumn)
-            val albumId = cursor.getLong(albumIdColumn)
-            val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idColumn)
+                val title = if (titleColumn != -1) cursor.getString(titleColumn) else null
+                val artist = if (artistColumn != -1) cursor.getString(artistColumn) else null
+                val duration = if (durationColumn != -1) cursor.getLong(durationColumn) else 0L
+                val albumId = if (albumIdColumn != -1) cursor.getLong(albumIdColumn) else 0L
+                val contentUri = ContentUris.withAppendedId(collection, id)
 
-            tracks.add(AudioTrack(id, contentUri, title, artist, duration, albumId))
+                tracks.add(
+                    AudioTrack(
+                        id = id,
+                        uri = contentUri,
+                        title = title ?: "Неизвестный трек",
+                        artist = artist ?: "Неизвестный исполнитель",
+                        duration = duration,
+                        albumId = albumId
+                    )
+                )
+            }
         }
+    } catch (e: SecurityException) {
+        Log.e(TAG, "Нет разрешения на чтение аудиофайлов", e)
+    } catch (e: Exception) {
+        Log.e(TAG, "Ошибка при чтении MediaStore", e)
     }
+
     return tracks
 }
 
-fun saveTracksToPrefs(prefs: SharedPreferences, tracks: List<AudioTrack>) {
-    val jsonArray = JSONArray()
-    tracks.forEach { track ->
-        val obj = JSONObject().apply {
-            put("id", track.id)
-            put("uri", track.uri.toString())
-            put("title", track.title)
-            put("artist", track.artist)
-            put("duration", track.duration)
-            put("albumId", track.albumId)
+fun saveTracksToStorage(context: Context, tracks: List<AudioTrack>) {
+    try {
+        val jsonArray = JSONArray()
+        tracks.forEach { track ->
+            val obj = JSONObject().apply {
+                put(KEY_ID, track.id)
+                put(KEY_URI, track.uri.toString())
+                put(KEY_TITLE, track.title)
+                put(KEY_ARTIST, track.artist)
+                put(KEY_DURATION, track.duration)
+                put(KEY_ALBUM_ID, track.albumId)
+            }
+            jsonArray.put(obj)
         }
-        jsonArray.put(obj)
+
+        val targetFile = File(context.filesDir, CACHE_FILE_NAME)
+        val tempFile = File(context.filesDir, "$CACHE_FILE_NAME.tmp")
+
+        tempFile.writeText(jsonArray.toString())
+        if (!tempFile.renameTo(targetFile)) {
+            targetFile.writeText(jsonArray.toString())
+            tempFile.delete()
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "Ошибка сохранения кеша треков", e)
     }
-    prefs.edit().putString("saved_tracks_list", jsonArray.toString()).apply()
 }
 
-fun loadTracksFromPrefs(prefs: SharedPreferences): List<AudioTrack> {
-    val jsonString = prefs.getString("saved_tracks_list", null) ?: return emptyList()
+fun loadTracksFromStorage(context: Context): List<AudioTrack> {
+    val file = File(context.filesDir, CACHE_FILE_NAME)
+    if (!file.exists()) return emptyList()
+
     val result = mutableListOf<AudioTrack>()
     try {
+        val jsonString = file.readText()
+        if (jsonString.isBlank()) return emptyList()
+
         val jsonArray = JSONArray(jsonString)
         for (i in 0 until jsonArray.length()) {
-            val obj = jsonArray.getJSONObject(i)
+            val obj = jsonArray.optJSONObject(i) ?: continue
+            val uriString = obj.optString(KEY_URI)
+            if (uriString.isEmpty()) continue
+
             result.add(
                 AudioTrack(
-                    id = obj.getLong("id"),
-                    uri = Uri.parse(obj.getString("uri")),
-                    title = obj.getString("title"),
-                    artist = obj.getString("artist"),
-                    duration = obj.getLong("duration"),
-                    albumId = obj.getLong("albumId")
+                    id = obj.optLong(KEY_ID, 0L),
+                    uri = Uri.parse(uriString),
+                    title = obj.optString(KEY_TITLE, "Неизвестный трек"),
+                    artist = obj.optString(KEY_ARTIST, "Неизвестный исполнитель"),
+                    duration = obj.optLong(KEY_DURATION, 0L),
+                    albumId = obj.optLong(KEY_ALBUM_ID, 0L)
                 )
             )
         }
     } catch (e: Exception) {
-        e.printStackTrace()
+        Log.e(TAG, "Ошибка чтения кеша треков, файл может быть поврежден", e)
     }
     return result
 }

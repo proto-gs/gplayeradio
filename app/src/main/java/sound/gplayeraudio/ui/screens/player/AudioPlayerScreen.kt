@@ -1,7 +1,5 @@
 package sound.gplayeraudio.ui.screens.player
 
-
-
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateDpAsState
@@ -13,15 +11,16 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +30,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,7 +55,6 @@ import kotlin.math.roundToInt
 @OptIn(UnstableApi::class)
 @Composable
 fun AudioPlayerScreen(
-    tracks: List<AudioTrack>,
     coverShape: CoverShape = CoverShape.ROUNDED,
     rotateCover: Boolean = false,
     activeTrack: AudioTrack,
@@ -64,9 +64,18 @@ fun AudioPlayerScreen(
     sliderStyle: PlayerSliderStyle = PlayerSliderStyle.WAVY,
     onBackToLibrary: () -> Unit
 ) {
-    var playbackPosition by remember { mutableLongStateOf(mediaController?.currentPosition ?: 0L) }
-    var duration by remember { mutableLongStateOf(mediaController?.duration?.coerceAtLeast(0L) ?: activeTrack.duration) }
+    var playbackPosition by remember(activeTrack.id) {
+        mutableLongStateOf(mediaController?.currentPosition ?: 0L)
+    }
+    var duration by remember(activeTrack.id) {
+        mutableLongStateOf(
+            mediaController?.duration?.takeIf { it > 0L } ?: activeTrack.duration
+        )
+    }
 
+    var shuffleModeEnabled by remember {
+        mutableStateOf(mediaController?.shuffleModeEnabled ?: false)
+    }
     var repeatMode by remember {
         mutableIntStateOf(mediaController?.repeatMode ?: Player.REPEAT_MODE_OFF)
     }
@@ -76,8 +85,11 @@ fun AudioPlayerScreen(
     }
     var isSpeedMenuExpanded by remember { mutableStateOf(false) }
 
+    val currentMediaController by rememberUpdatedState(mediaController)
+    val currentOnBackToLibrary by rememberUpdatedState(onBackToLibrary)
+
     BackHandler(enabled = true) {
-        onBackToLibrary()
+        currentOnBackToLibrary()
     }
 
     var currentRotation by remember { mutableFloatStateOf(0f) }
@@ -93,13 +105,14 @@ fun AudioPlayerScreen(
         }
     }
 
-    LaunchedEffect(isPlaying, activeTrack) {
+    LaunchedEffect(isPlaying, activeTrack.id, mediaController) {
         while (true) {
             mediaController?.let {
-                playbackPosition = it.currentPosition
-                if (it.duration > 0) {
+                playbackPosition = it.currentPosition.coerceAtLeast(0L)
+                if (it.duration > 0L) {
                     duration = it.duration
                 }
+                shuffleModeEnabled = it.shuffleModeEnabled
                 repeatMode = it.repeatMode
                 playbackSpeed = it.playbackParameters.speed
             }
@@ -133,18 +146,19 @@ fun AudioPlayerScreen(
         animationSpec = tween(durationMillis = 150),
         label = "CoverSwipeTrackAnimation"
     )
-    Column(
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .offset { IntOffset(x = 0, y = animatedDragY.roundToInt().coerceAtLeast(0)) }
             .background(MaterialTheme.colorScheme.background)
-            .padding(all = 24.dp)
+            .systemBarsPadding()
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { dragOffsetY = 0f },
                     onDragEnd = {
                         if (dragOffsetY > 120f) {
-                            onBackToLibrary()
+                            currentOnBackToLibrary()
                         }
                         dragOffsetY = 0f
                     },
@@ -156,257 +170,342 @@ fun AudioPlayerScreen(
                         }
                     }
                 )
-            },
-        horizontalAlignment = Alignment.CenterHorizontally
+            }
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBackToLibrary) {
-                Icon(
-                    Icons.Default.ArrowBack,
-                    contentDescription = "Назад",
-                    tint = MaterialTheme.colorScheme.onBackground
+        val screenWidth = maxWidth
+        val screenHeight = maxHeight
+
+        val isWideLandscape = screenWidth > screenHeight && screenWidth >= 600.dp
+        val isCompactHeight = screenHeight < 640.dp
+
+        val horizontalPadding = when {
+            screenWidth >= 840.dp -> 48.dp
+            screenWidth >= 600.dp -> 32.dp
+            screenWidth < 360.dp -> 16.dp
+            else -> 24.dp
+        }
+
+        val coverSection: @Composable (Dp) -> Unit = { coverSize ->
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(x = (animatedCoverDragX * 0.4f).roundToInt(), y = 0) }
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { coverDragX = 0f },
+                            onDragEnd = {
+                                val threshold = 70f
+                                if (coverDragX < -threshold) {
+                                    currentMediaController?.seekToNextMediaItem()
+                                } else if (coverDragX > threshold) {
+                                    currentMediaController?.seekToPreviousMediaItem()
+                                }
+                                coverDragX = 0f
+                            },
+                            onDragCancel = { coverDragX = 0f },
+                            onDrag = { change, dragAmount ->
+                                if (abs(dragAmount.x) > abs(dragAmount.y)) {
+                                    change.consume()
+                                    coverDragX += dragAmount.x
+                                }
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                TrackCoverImage(
+                    albumId = activeTrack.albumId,
+                    trackUri = activeTrack.uri,
+                    showCover = showCover,
+                    modifier = Modifier
+                        .size(coverSize)
+                        .scale(coverScale)
+                        .graphicsLayer {
+                            rotationZ = if (rotateCover) currentRotation else 0f
+                        }
+                        .clip(MaterialCoverShape(coverShape)),
+                    iconSize = coverSize * 0.36f
                 )
             }
+        }
 
-            Box {
-                IconButton(onClick = { isSpeedMenuExpanded = true }) {
-                    Icon(
-                        imageVector = Icons.Default.History,
-                        contentDescription = "Скорость воспроизведения",
-                        tint = if (playbackSpeed != 1.0f) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onBackground
-                        }
+        val controlsSection: @Composable (Modifier) -> Unit = { sectionModifier ->
+            val playButtonSize = if (isCompactHeight && !isWideLandscape) 68.dp else 80.dp
+            val playIconSize = if (isCompactHeight && !isWideLandscape) 34.dp else 40.dp
+            val titleFontSize = if (isCompactHeight && !isWideLandscape) 20.sp else 24.sp
+
+            Column(
+                modifier = sectionModifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = activeTrack.title,
+                        fontSize = titleFontSize,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = activeTrack.artist,
+                        fontSize = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
                     )
                 }
-
-                DropdownMenu(
-                    expanded = isSpeedMenuExpanded,
-                    onDismissRequest = { isSpeedMenuExpanded = false },
-                    modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 20.dp else 36.dp))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    PlayerProgressSlider(
+                        value = if (duration > 0) playbackPosition.toFloat() / duration else 0f,
+                        onValueChange = { percent ->
+                            val targetPosition = (percent * duration).toLong()
+                            mediaController?.seekTo(targetPosition)
+                            playbackPosition = targetPosition
+                        },
+                        style = sliderStyle,
+                        isPlaying = isPlaying
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = formatTime(playbackPosition),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            text = formatTime(duration),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 20.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    speedOptions.forEach { speed ->
-                        val isSelected = abs(playbackSpeed - speed) < 0.05f
-                        val label = when (speed) {
-                            1.0f -> appString(R.string.speed_normal)
-                            else -> "${speed}x"
+                    IconButton(
+                        onClick = {
+                            val nextShuffle = !shuffleModeEnabled
+                            shuffleModeEnabled = nextShuffle
+                            mediaController?.shuffleModeEnabled = nextShuffle
+                        },
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        val shuffleTint = if (shuffleModeEnabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         }
-
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = label,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            trailingIcon = {
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Выбрано",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                        Icon(
+                            imageVector = Icons.Default.Shuffle,
+                            contentDescription = null,
+                            tint = shuffleTint,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { mediaController?.seekToPreviousMediaItem() },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FastRewind,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(playButtonSize)
+                            .clip(RoundedCornerShape(buttonCornerPercent))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .clickable {
+                                mediaController?.let {
+                                    if (it.isPlaying) it.pause() else it.play()
                                 }
                             },
-                            onClick = {
-                                playbackSpeed = speed
-                                mediaController?.setPlaybackSpeed(speed)
-                                isSpeedMenuExpanded = false
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(playIconSize)
+                        )
+                    }
+                    IconButton(
+                        onClick = { mediaController?.seekToNextMediaItem() },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FastForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            val nextMode = when (repeatMode) {
+                                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                else -> Player.REPEAT_MODE_OFF
                             }
+                            repeatMode = nextMode
+                            mediaController?.repeatMode = nextMode
+                        },
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        val repeatIcon = if (repeatMode == Player.REPEAT_MODE_ONE) {
+                            Icons.Default.RepeatOne
+                        } else {
+                            Icons.Default.Repeat
+                        }
+                        val repeatTint = if (repeatMode != Player.REPEAT_MODE_OFF) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        }
+                        Icon(
+                            imageVector = repeatIcon,
+                            contentDescription = null,
+                            tint = repeatTint,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
             }
         }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        Box(
+        Column(
             modifier = Modifier
-                .offset { IntOffset(x = (animatedCoverDragX * 0.4f).roundToInt(), y = 0) }
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { coverDragX = 0f },
-                        onDragEnd = {
-                            val threshold = 70f
-                            if (coverDragX < -threshold) {
-                                mediaController?.seekToNextMediaItem()
-                            } else if (coverDragX > threshold) {
-                                mediaController?.seekToPreviousMediaItem()
-                            }
-                            coverDragX = 0f
-                        },
-                        onDragCancel = { coverDragX = 0f },
-                        onDrag = { change, dragAmount ->
-                            if (abs(dragAmount.x) > abs(dragAmount.y)) {
-                                change.consume()
-                                coverDragX += dragAmount.x
-                            }
-                        }
+                .fillMaxSize()
+                .padding(horizontal = horizontalPadding, vertical = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = currentOnBackToLibrary) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(30.dp)
                     )
                 }
-        ) {
-            TrackCoverImage(
-                albumId = activeTrack.albumId,
-                showCover = showCover,
-                modifier = Modifier
-                    .size(300.dp)
-                    .scale(coverScale)
-                    .graphicsLayer {
-                        rotationZ = if (rotateCover) currentRotation else 0f
+                Box {
+                    IconButton(onClick = { isSpeedMenuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            tint = if (playbackSpeed != 1.0f) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onBackground
+                            }
+                        )
                     }
-                    .clip(MaterialCoverShape(coverShape)),
-                iconSize = 110.dp
-            )
-        }
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                activeTrack.title,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                activeTrack.artist,
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Spacer(modifier = Modifier.height(50.dp))
-        Column(modifier = Modifier.fillMaxWidth()) {
-            PlayerProgressSlider(
-                value = if (duration > 0) playbackPosition.toFloat() / duration else 0f,
-                onValueChange = { percent ->
-                    val targetPosition = (percent * duration).toLong()
-                    mediaController?.seekTo(targetPosition)
-                    playbackPosition = targetPosition
-                },
-                style = sliderStyle,
-                isPlaying = isPlaying
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = formatTime(playbackPosition),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
-                )
-                Text(
-                    text = formatTime(duration),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Spacer(modifier = Modifier.size(44.dp))
-
-            IconButton(
-                onClick = { mediaController?.seekToPreviousMediaItem() },
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    Icons.Default.FastRewind,
-                    contentDescription = "Назад",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(84.dp)
-                    .clip(RoundedCornerShape(buttonCornerPercent))
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .clickable {
-                        mediaController?.let {
-                            if (it.isPlaying) it.pause() else it.play()
+                    DropdownMenu(
+                        expanded = isSpeedMenuExpanded,
+                        onDismissRequest = { isSpeedMenuExpanded = false },
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                    ) {
+                        speedOptions.forEach { speed ->
+                            val isSelected = abs(playbackSpeed - speed) < 0.05f
+                            val label = when (speed) {
+                                1.0f -> appString(R.string.speed_normal)
+                                else -> "${speed}x"
+                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = label,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    playbackSpeed = speed
+                                    mediaController?.setPlaybackSpeed(speed)
+                                    isSpeedMenuExpanded = false
+                                }
+                            )
                         }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = "Воспроизведение",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(42.dp)
-                )
-            }
-
-            IconButton(
-                onClick = { mediaController?.seekToNextMediaItem() },
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    Icons.Default.FastForward,
-                    contentDescription = "Вперед",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-
-            IconButton(
-                onClick = {
-                    val nextMode = when (repeatMode) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        else -> Player.REPEAT_MODE_OFF
                     }
-                    repeatMode = nextMode
-                    mediaController?.repeatMode = nextMode
-                },
-                modifier = Modifier.size(44.dp)
-            ) {
-                val repeatIcon = if (repeatMode == Player.REPEAT_MODE_ONE) {
-                    Icons.Default.RepeatOne
-                } else {
-                    Icons.Default.Repeat
                 }
-                val repeatTint = if (repeatMode != Player.REPEAT_MODE_OFF) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            }
+            if (isWideLandscape) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(32.dp)
+                ) {
+                    val landscapeCoverSize = minOf(screenHeight * 0.68f, screenWidth * 0.42f, 380.dp)
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        coverSection(landscapeCoverSize)
+                    }
+                    controlsSection(
+                        Modifier
+                            .weight(1f)
+                            .widthIn(max = 480.dp)
+                    )
                 }
-                Icon(
-                    imageVector = repeatIcon,
-                    contentDescription = "Повтор",
-                    tint = repeatTint,
-                    modifier = Modifier.size(24.dp)
+            } else {
+                val availableHeightForCover = screenHeight - 310.dp
+                val maxCoverWidth = screenWidth - (horizontalPadding * 2)
+                val portraitCoverSize = minOf(
+                    availableHeightForCover.coerceAtLeast(140.dp),
+                    maxCoverWidth,
+                    360.dp
                 )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 500.dp)
+                        .align(Alignment.CenterHorizontally),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    coverSection(portraitCoverSize)
+                    Spacer(modifier = Modifier.weight(1f))
+                    controlsSection(Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
     }
 }

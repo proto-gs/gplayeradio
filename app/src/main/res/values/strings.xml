@@ -81,7 +81,7 @@
     <!-- Раздел и экран "О приложении" -->
     <string name="settings_section_about">О приложении</string>
     <string name="settings_about">О приложении</string>
-    <string name="about_version">Версия 2.0 (GitHub)</string>
+    <string name="about_version">Версия %1$s</string>
     <string name="about_description">gplayeraudio — это лёгкий и интуитивно понятный музыкальный плеер, созданный на базе ExoPlayer для комфортного прослушивания ваших любимых треков в любом месте и в любое время. Больше никакого лишнего функционала — только ваша музыка и удобное управление.</string>
     <string name="about_support_title">Поддержать проект</string>
     <string name="about_support_subtitle">Предложите вашу идею или просто поддержите в разработке</string>
@@ -90,6 +90,61 @@
     <string name="preview_track_1_artist">Исполнитель №1</string>
     <string name="preview_track_2_title">Второй тестовый трек (свайпни или нажми вперед)</string>
     <string name="preview_track_2_artist">Исполнитель №2</string>
+
+    <string name="about_privacy_title">Политика конфиденциальности</string>
+    <string name="about_privacy_subtitle">Условия обработки данных на основе 152-ФЗ «О персональных данных»</string>
+    <string name="about_source_code_title">Исходный код</string>
+    <string name="about_source_code_subtitle">Открытый репозиторий проекта на GitHub</string>
+
+    <string name="about_licenses_section_title">Лицензии</string>
+    <string name="license_compose_subtitle">Современный UI-фреймворк • Apache License 2.0</string>
+    <string name="license_media3_subtitle">Аудиодвижок и медиасессии • Apache License 2.0</string>
+    <string name="license_coil_subtitle">Загрузка и кэширование обложек • Apache License 2.0</string>
+    <string name="license_androidx_subtitle">Базовые компоненты и жизненный цикл • Apache License 2.0</string>
+
+    <!-- Медиатека: обновление и сортировка -->
+    <string name="refresh_library">Обновить медиатеку</string>
+    <string name="sort_tracks">Сортировка</string>
+    <string name="sort_date_added">Сначала новые</string>
+    <string name="sort_title">По названию (А–Я)</string>
+    <string name="sort_artist">По исполнителю</string>
+    <string name="sort_duration">По длительности</string>
+
+    <!-- Настройки медиатеки -->
+    <string name="show_refresh_button">Кнопка обновления в медиатеке</string>
+    <string name="show_refresh_button_subtitle">Показывать кнопку ручного сканирования вверху экрана</string>
+    <string name="auto_refresh_library">Автообновление медиатеки</string>
+    <string name="auto_refresh_library_subtitle">Автоматически добавлять новые треки без перезапуска</string>
+
+    <string name="search_tracks">Поиск треков</string>
+    <string name="search_hint">Название или исполнитель…</string>
+    <string name="clear_search">Очистить</string>
+    <string name="show_search_button">Кнопка поиска</string>
+    <string name="show_search_button_subtitle">Показывать иконку поиска в шапке медиатеки</string>
+
+    <!-- Support Screen -->
+    <string name="support_thanks_title">Спасибо, что пользуетесь gplayeraudio</string>
+    <string name="support_thanks_description">Плеер создаётся в свободное время, остаётся полностью бесплатным и без рекламы. Ваша поддержка помогает выпускать обновления чаще и развивать проект.</string>
+
+    <string name="support_roadmap_header">Вот что планируется в ближайшее время:</string>
+    <string name="support_roadmap_1_title">Плейлисты и библиотека</string>
+    <string name="support_roadmap_1_desc">Можно будет собирать песни в свои плейлисты и удобно слушать их по группам</string>
+    <string name="support_roadmap_2_title">Звук, эквалайзер и папки</string>
+    <string name="support_roadmap_2_desc">Появится настройка звука через эквалайзер и выбор папок, откуда брать музыку</string>
+    <string name="support_roadmap_3_title">Очередь и текст песен</string>
+    <string name="support_roadmap_3_desc">Прямо в плеере можно будет менять порядок следующих треков и смотреть текст песни</string>
+
+    <string name="support_section_russia">Для России (карты РФ и СБП)</string>
+    <string name="support_cloudtips_title">Поддержать через CloudTips</string>
+    <string name="support_cloudtips_subtitle">Поддержать приложение через CloudTips и предложить идею</string>
+    <string name="support_yookassa_title">Поддержать через ЮKassa</string>
+    <string name="support_yookassa_subtitle">Поддержать приложение через ЮKassa без идей</string>
+
+    <string name="support_section_global">Из любой страны (Криптовалюта)</string>
+    <string name="support_usdt_subtitle">Нажмите, чтобы скопировать адрес в сети BNB Smart Chain</string>
+    <string name="support_ltc_subtitle">Нажмите, чтобы скопировать адрес LTC-кошелька</string>
+    <string name="support_sol_subtitle">Нажмите, чтобы скопировать адрес Solana-кошелька</string>
+    <string name="support_wallet_copied">Адрес %1$s скопирован</string>
 
 </resources>
 

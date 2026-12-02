@@ -1,5 +1,7 @@
 package sound.gplayeraudio.ui.screens.settings
 
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,26 +11,39 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import sound.gplayeraudio.R
-import sound.gplayeraudio.ui.theme.appString
-import androidx.compose.ui.platform.LocalUriHandler
 import sound.gplayeraudio.BuildConfig
-@ExperimentalMaterial3Api
+import sound.gplayeraudio.R
+import sound.gplayeraudio.model.AppLanguage
+import sound.gplayeraudio.ui.theme.appString
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutAppScreen(
-    onBack: () -> Unit
+    currentLanguage: AppLanguage = AppLanguage.RUSSIAN,
+    onBack: () -> Unit,
+    onOpenSupport: () -> Unit
 ) {
     BackHandler(enabled = true) {
         onBack()
@@ -36,10 +51,26 @@ fun AboutAppScreen(
 
     val scrollState = rememberScrollState()
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
 
     val headerBgColor = MaterialTheme.colorScheme.primary
     val headerContentColor = MaterialTheme.colorScheme.onPrimary
     val bottomBgColor = MaterialTheme.colorScheme.background
+
+    val scrollProgress = (scrollState.value / 400f).coerceIn(0f, 1f)
+    val topBarTitleAlpha = ((scrollProgress - 0.55f) / 0.45f).coerceIn(0f, 1f)
+    val logoAlpha = (1f - scrollProgress * 1.3f).coerceIn(0f, 1f)
+
+    val openLink: (String) -> Unit = { url ->
+        if (url.isNotBlank()) {
+            try {
+                uriHandler.openUri(url)
+            } catch (e: Exception) {
+                Log.e("AboutAppScreen", "Failed to open URL: $url", e)
+                Toast.makeText(context, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -64,21 +95,16 @@ fun AboutAppScreen(
                         .fillMaxWidth()
                         .statusBarsPadding()
                 ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.padding(start = 8.dp, top = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = appString(R.string.back),
-                            tint = headerContentColor
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(56.dp))
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp, bottom = 28.dp),
+                            .padding(top = 4.dp, bottom = 28.dp)
+                            .graphicsLayer {
+                                alpha = logoAlpha
+                                translationY = -scrollState.value * 0.25f
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
@@ -108,7 +134,10 @@ fun AboutAppScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = appString(R.string.about_version),
+                            text = String.format(
+                                appString(R.string.about_version),
+                                BuildConfig.VERSION_NAME
+                            ),
                             color = headerContentColor.copy(alpha = 0.75f),
                             fontSize = 14.sp
                         )
@@ -149,58 +178,155 @@ fun AboutAppScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp))
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(20.dp)
-                    )
-                    .clickable {
-                        if (BuildConfig.SUPPORT_URL.isNotBlank()) {
-                            try {
-                                uriHandler.openUri(BuildConfig.SUPPORT_URL)
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                            }
-                        }
-                    }
+            AboutActionCard(
+                icon = Icons.Default.Payments,
+                title = appString(R.string.about_support_title),
+                subtitle = appString(R.string.about_support_subtitle),
+                onClick = onOpenSupport
+            )
 
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Payments,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
+            Spacer(modifier = Modifier.height(12.dp))
 
-                Spacer(modifier = Modifier.width(18.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = appString(R.string.about_support_title),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = appString(R.string.about_support_subtitle),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                }
+            val privacyUrl = if (currentLanguage == AppLanguage.RUSSIAN) {
+                BuildConfig.PRIVACY_POLICY_URL_RU
+            } else {
+                BuildConfig.PRIVACY_POLICY_URL_EN
             }
 
+            AboutActionCard(
+                icon = Icons.Default.Description,
+                title = appString(R.string.about_privacy_title),
+                subtitle = appString(R.string.about_privacy_subtitle),
+                onClick = { openLink(privacyUrl) }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AboutActionCard(
+                icon = Icons.Default.Code,
+                title = appString(R.string.about_source_code_title),
+                subtitle = appString(R.string.about_source_code_subtitle),
+                onClick = { openLink(BuildConfig.SOURCE_CODE_URL) }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = appString(R.string.about_licenses_section_title),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            AboutActionCard(
+                icon = Icons.Default.Layers,
+                title = "Jetpack Compose & Material 3",
+                subtitle = appString(R.string.license_compose_subtitle),
+                onClick = { openLink("https://github.com/android/compose-samples") }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AboutActionCard(
+                icon = Icons.Default.PlayCircleOutline,
+                title = "AndroidX Media3 (ExoPlayer)",
+                subtitle = appString(R.string.license_media3_subtitle),
+                onClick = { openLink("https://github.com/androidx/media") }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AboutActionCard(
+                icon = Icons.Default.Image,
+                title = "Coil",
+                subtitle = appString(R.string.license_coil_subtitle),
+                onClick = { openLink("https://github.com/coil-kt/coil") }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AboutActionCard(
+                icon = Icons.Default.Extension,
+                title = "AndroidX Core & Lifecycle",
+                subtitle = appString(R.string.license_androidx_subtitle),
+                onClick = { openLink("https://github.com/androidx/androidx/") }
+            )
             Spacer(modifier = Modifier.height(32.dp))
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(headerBgColor.copy(alpha = scrollProgress))
+                .statusBarsPadding()
+                .height(56.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = appString(R.string.back),
+                    tint = headerContentColor
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = appString(R.string.settings_about),
+                color = headerContentColor,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.graphicsLayer { alpha = topBarTitleAlpha }
+            )
+        }
+    }
+}
+@Composable
+private fun AboutActionCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(20.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.width(18.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                lineHeight = 18.sp
+            )
         }
     }
 }

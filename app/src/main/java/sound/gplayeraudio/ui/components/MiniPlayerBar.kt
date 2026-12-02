@@ -73,6 +73,11 @@ fun MiniPlayerBar(
         animationSpec = tween(durationMillis = 150),
         label = "MiniPlayerDragY"
     )
+    val currentOnNext by rememberUpdatedState(onNext)
+    val currentOnPrevious by rememberUpdatedState(onPrevious)
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+
     val gestureModifier = if (enableGestures) {
         Modifier
             .offset {

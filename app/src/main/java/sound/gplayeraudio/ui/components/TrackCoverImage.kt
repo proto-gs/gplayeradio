@@ -1,9 +1,13 @@
 package sound.gplayeraudio.ui.components
 
-
 import android.content.ContentUris
+import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
+import android.util.LruCache
+import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,34 +29,45 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private object CoverMemoryCache {
+    private val cache = object : LruCache<Long, ImageBitmap>(50) {}
+    fun get(albumId: Long): ImageBitmap? = if (albumId > 0L) cache.get(albumId) else null
+    fun put(albumId: Long, bitmap: ImageBitmap) {
+        if (albumId > 0L) cache.put(albumId, bitmap)
+    }
+}
+
 @Composable
 fun TrackCoverImage(
     albumId: Long,
+    trackUri: Uri? = null,
     showCover: Boolean,
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp
 ) {
     val context = LocalContext.current
-    var bitmap by remember(albumId, showCover) { mutableStateOf<ImageBitmap?>(null) }
+    var bitmap by remember(albumId, trackUri, showCover) {
+        mutableStateOf(if (showCover) CoverMemoryCache.get(albumId) else null)
+    }
 
-    LaunchedEffect(albumId, showCover) {
-        if (!showCover || albumId <= 0L) {
+    LaunchedEffect(albumId, trackUri, showCover) {
+        if (!showCover || (albumId <= 0L && trackUri == null)) {
             bitmap = null
             return@LaunchedEffect
         }
-        bitmap = withContext(Dispatchers.IO) {
-            try {
-                val albumArtUri = ContentUris.withAppendedId(
-                    Uri.parse("content://media/external/audio/albumart"),
-                    albumId
-                )
-                context.contentResolver.openInputStream(albumArtUri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                }
-            } catch (e: Exception) {
-                null
-            }
+        val cached = CoverMemoryCache.get(albumId)
+        if (cached != null) {
+            bitmap = cached
+            return@LaunchedEffect
         }
+
+        val loaded = withContext(Dispatchers.IO) {
+            loadSafeCoverBitmap(context, albumId, trackUri)?.asImageBitmap()
+        }
+        if (loaded != null) {
+            CoverMemoryCache.put(albumId, loaded)
+        }
+        bitmap = loaded
     }
 
     Box(
@@ -62,7 +77,7 @@ fun TrackCoverImage(
         if (showCover && bitmap != null) {
             Image(
                 bitmap = bitmap!!,
-                contentDescription = "Обложка трека",
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -74,5 +89,39 @@ fun TrackCoverImage(
                 modifier = Modifier.size(iconSize)
             )
         }
+    }
+}
+
+private fun loadSafeCoverBitmap(context: Context, albumId: Long, trackUri: Uri?): Bitmap? {
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && trackUri != null) {
+            return context.contentResolver.loadThumbnail(trackUri, Size(300, 300), null)
+        }
+    } catch (_: Exception) {
+
+    }
+
+    if (albumId <= 0L) return null
+    return try {
+        val albumArtUri = ContentUris.withAppendedId(
+            Uri.parse("content://media/external/audio/albumart"),
+            albumId
+        )
+        val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(albumArtUri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, boundsOptions)
+        }
+
+        var inSampleSize = 1
+        while (boundsOptions.outWidth / inSampleSize > 300 || boundsOptions.outHeight / inSampleSize > 300) {
+            inSampleSize *= 2
+        }
+
+        val decodeOptions = BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
+        context.contentResolver.openInputStream(albumArtUri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOptions)
+        }
+    } catch (_: Exception) {
+        null
     }
 }

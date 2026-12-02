@@ -55,3 +55,9 @@ enum class MainTab(
     LIBRARY(R.string.tab_library, Icons.Filled.LibraryMusic, Icons.Outlined.LibraryMusic),
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
+enum class TrackSortOrder(@StringRes val titleRes: Int) {
+    DATE_ADDED(R.string.sort_date_added),
+    TITLE(R.string.sort_title),
+    ARTIST(R.string.sort_artist),
+    DURATION(R.string.sort_duration)
+}

@@ -1,6 +1,6 @@
 package sound.gplayeraudio.ui.screens.library
 
-
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,25 +14,35 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import sound.gplayeraudio.R
 import sound.gplayeraudio.model.AudioTrack
+import sound.gplayeraudio.model.TrackSortOrder
 import sound.gplayeraudio.ui.components.TrackCoverImage
 import sound.gplayeraudio.ui.theme.appString
 import sound.gplayeraudio.util.formatTime
 
-@ExperimentalMaterial3Api
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaLibraryScreen(
     tracks: List<AudioTrack>,
@@ -42,27 +52,194 @@ fun MediaLibraryScreen(
     gridState: LazyGridState,
     isGridView: Boolean,
     showTrackCovers: Boolean = true,
+    showSearchButton: Boolean = true,
+    searchQuery: String = "",
+    onSearchQueryChanged: (String) -> Unit = {},
+    showRefreshButton: Boolean = true,
+    isRefreshing: Boolean = false,
+    onRefreshClick: () -> Unit = {},
+    currentSortOrder: TrackSortOrder = TrackSortOrder.DATE_ADDED,
+    onSortOrderChanged: (TrackSortOrder) -> Unit = {},
     onViewTypeChanged: (Boolean) -> Unit,
     onTrackSelected: (AudioTrack) -> Unit,
     onRequestPermissionAgain: () -> Unit
 ) {
+    var isSortMenuExpanded by remember { mutableStateOf(false) }
+    var isSearchActive by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(showSearchButton) {
+        if (!showSearchButton && isSearchActive) {
+            isSearchActive = false
+            onSearchQueryChanged("")
+        }
+    }
+
+    LaunchedEffect(isSearchActive) {
+        if (isSearchActive) {
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    BackHandler(enabled = isSearchActive) {
+        isSearchActive = false
+        onSearchQueryChanged("")
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    if (isSearchActive) {
+                        IconButton(
+                            onClick = {
+                                isSearchActive = false
+                                onSearchQueryChanged("")
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = appString(R.string.back),
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                    }
+                },
                 title = {
-                    Text(
-                        appString(R.string.tab_library),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                    if (isSearchActive) {
+                        TextField(
+                            value = searchQuery,
+                            onValueChange = onSearchQueryChanged,
+                            placeholder = {
+                                Text(
+                                    text = appString(R.string.search_hint),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 16.sp
+                                )
+                            },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                cursorColor = MaterialTheme.colorScheme.primary,
+                                focusedTextColor = MaterialTheme.colorScheme.onBackground,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onBackground
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focusRequester)
+                        )
+                    } else {
+                        Text(
+                            text = appString(R.string.tab_library),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
                 },
                 actions = {
-                    IconButton(onClick = { onViewTypeChanged(!isGridView) }) {
-                        Icon(
-                            imageVector = if (isGridView) Icons.Default.List else Icons.Default.GridView,
-                            contentDescription = "Сменить вид",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
+                    if (isSearchActive) {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchQueryChanged("") }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = appString(R.string.clear_search),
+                                    tint = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                        }
+                    } else {
+                        if (showSearchButton) {
+                            IconButton(onClick = { isSearchActive = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = appString(R.string.search_tracks),
+                                    tint = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                        }
+
+                        if (showRefreshButton) {
+                            if (isRefreshing) {
+                                Box(
+                                    modifier = Modifier.size(48.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            } else {
+                                IconButton(onClick = onRefreshClick) {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = appString(R.string.refresh_library),
+                                        tint = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                            }
+                        }
+
+                        Box {
+                            IconButton(onClick = { isSortMenuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = appString(R.string.sort_tracks),
+                                    tint = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = isSortMenuExpanded,
+                                onDismissRequest = { isSortMenuExpanded = false },
+                                modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                            ) {
+                                TrackSortOrder.entries.forEach { order ->
+                                    val isSelected = order == currentSortOrder
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = appString(order.titleRes),
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            onSortOrderChanged(order)
+                                            isSortMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        IconButton(onClick = { onViewTypeChanged(!isGridView) }) {
+                            Icon(
+                                imageVector = if (isGridView) Icons.Default.List else Icons.Default.GridView,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -72,7 +249,26 @@ fun MediaLibraryScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
-        if (tracks.isEmpty()) {
+        if (!hasPermission) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = appString(R.string.no_music_found),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(onClick = onRequestPermissionAgain) {
+                    Text(text = "Предоставить доступ")
+                }
+            }
+        } else if (tracks.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -80,7 +276,7 @@ fun MediaLibraryScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    appString(R.string.no_music_found),
+                    text = appString(R.string.no_music_found),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -96,7 +292,7 @@ fun MediaLibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    items(tracks) { track ->
+                    items(tracks, key = { it.id }) { track ->
                         TrackGridItem(
                             track = track,
                             isCurrent = activeTrack?.id == track.id,
@@ -114,7 +310,7 @@ fun MediaLibraryScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(tracks) { track ->
+                    items(tracks, key = { it.id }) { track ->
                         TrackListItem(
                             track = track,
                             isCurrent = activeTrack?.id == track.id,
@@ -127,7 +323,6 @@ fun MediaLibraryScreen(
         }
     }
 }
-
 @Composable
 fun TrackListItem(
     track: AudioTrack,
@@ -140,13 +335,11 @@ fun TrackListItem(
     } else {
         MaterialTheme.colorScheme.surface
     }
-
     val borderModifier = if (isCurrent) {
         Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
     } else {
         Modifier
     }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -159,20 +352,20 @@ fun TrackListItem(
     ) {
         TrackCoverImage(
             albumId = track.albumId,
+            trackUri = track.uri,
             showCover = showCover,
             modifier = Modifier
                 .size(56.dp)
                 .clip(RoundedCornerShape(8.dp)),
             iconSize = 24.dp
         )
-
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
                     Icon(
                         imageVector = Icons.Default.VolumeUp,
-                        contentDescription = "Сейчас играет",
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .size(16.dp)
@@ -196,9 +389,7 @@ fun TrackListItem(
                 overflow = TextOverflow.Ellipsis
             )
         }
-
         Spacer(modifier = Modifier.width(12.dp))
-
         Text(
             text = formatTime(track.duration),
             color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -207,7 +398,6 @@ fun TrackListItem(
         )
     }
 }
-
 @Composable
 fun TrackGridItem(
     track: AudioTrack,
@@ -220,13 +410,11 @@ fun TrackGridItem(
     } else {
         MaterialTheme.colorScheme.surface
     }
-
     val borderModifier = if (isCurrent) {
         Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
     } else {
         Modifier
     }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -239,6 +427,7 @@ fun TrackGridItem(
     ) {
         TrackCoverImage(
             albumId = track.albumId,
+            trackUri = track.uri,
             showCover = showCover,
             modifier = Modifier
                 .aspectRatio(1f)
@@ -255,7 +444,7 @@ fun TrackGridItem(
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = if (isCurrent) "Играет • ${formatTime(track.duration)}" else track.artist,
+            text = if (isCurrent) "▶ ${formatTime(track.duration)}" else track.artist,
             color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             maxLines = 1,

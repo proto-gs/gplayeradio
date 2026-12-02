@@ -1,6 +1,6 @@
 package sound.gplayeraudio
 
-
+import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -18,26 +18,32 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
-
-
         val audioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        player = ExoPlayer.Builder(this)
+        val exoPlayer = ExoPlayer.Builder(this)
             .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true) // Автопауза при отключении наушников
             .build()
             .apply {
-
                 repeatMode = Player.REPEAT_MODE_OFF
             }
 
-        mediaSession = MediaSession.Builder(this, player!!).build()
+        player = exoPlayer
+        mediaSession = MediaSession.Builder(this, exoPlayer).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val currentPlayer = mediaSession?.player
+        if (currentPlayer == null || !currentPlayer.playWhenReady || currentPlayer.mediaItemCount == 0) {
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
@@ -46,8 +52,7 @@ class PlaybackService : MediaSessionService() {
             release()
             mediaSession = null
         }
+        player = null
         super.onDestroy()
     }
 }
-
-
