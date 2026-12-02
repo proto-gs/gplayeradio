@@ -1,24 +1,49 @@
-# gplayeraudio 
-Минималистичный аудиоплеер, написанный на kotlin
+# gplayeraudio
 
-## Основные возможности
-- Material you - приятный дизайн и оформление
-- Вся музыка в одном месте 
-- Работает в фоне
-- Полноценный аудиоплеер с возможностями переключения музыки
+A minimalist, highly customizable local audio player for Android built with **Kotlin**, **Jetpack Compose**, and **AndroidX Media3 (ExoPlayer)**.
 
-### Компиляция 
-Чтобы скомпилировать и запустить этот проект вам понадобится среда разработки **Android Studio** или любая другая среда, позволяющая работать с файлами kotlin.<br><br>
-1. Вам понадобится скачать [git](https://git-scm.com/) с официального сайта<br>
-2. В Android Studio выберите **File -> New -> New Project...**
-3. Выберите clone repository или просто clone или значок github и вставьте код
-```bash
-git clone  https://github.com/proto-gs/gplayeradio
-```
-Далее после того как вы скачали проект скомпилируйте и запустите 
-```bash
-./gradlew assembleDebug
-```
+## Features
+
+- **Monochrome & Adaptive Design:** Clean, high-contrast Light, Dark, and System themes built with Material 3.
+- **Deep UI Customization:**
+  - Multiple album art shapes (Rounded, Circle, Squircle, etc.) with optional vinyl-style rotation during playback.
+  - Customizable progress slider styles (Wavy animated wave, Classic, Minimal).
+  - Configurable floating bottom navigation bar and mini-player (scaling, marquee text, skip buttons, progress bar, and auto-hide on scroll).
+- **Smart Media Library:**
+  - Automatically scans local music tracks while filtering out voice messages and short system sounds.
+  - Switch between List and Grid views, search in real time, and sort by date added, title, artist, or duration.
+  - Automatic library refresh when new audio files are added to the device.
+- **Full Playback Control:**
+  - Background playback with system media notification integration and automatic pause when headphones are disconnected.
+  - Gesture support for swiping tracks, expanding/dismissing the mini-player, and adjusting playback speed (`0.75x` – `2.0x`), shuffle, and repeat modes.
+  - Responsive layout tailored for both phones and tablets/landscape mode.
+- **Bilingual Interface:** Built-in support for English and Russian languages.
+
+## Tech Stack
+
+- **Language:** Kotlin
+- **UI:** Jetpack Compose, Material 3
+- **Media Engine:** AndroidX Media3 (`ExoPlayer`, `MediaSessionService`)
+- **Architecture:** MVVM (`ViewModel`, `StateFlow`, Kotlin Coroutines)
+
+## Building from Source
+
+To build and run this project, you will need **Android Studio** (or any compatible Kotlin/Gradle environment) and [Git](https://git-scm.com/).
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com
+   ```
+2. Open **Android Studio** and select **File -> Open** (or **Get from VCS** on the welcome screen) and choose the cloned project folder.
+3. Wait for Gradle sync to complete, then build and run the debug APK:
+   ```bash
+   ./gradlew assembleDebug
+   ```
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+
 
 
 
