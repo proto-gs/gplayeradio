@@ -1,5 +1,6 @@
 package sound.gplayeraudio.ui.components
 
+import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -28,26 +29,49 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private object CoverMemoryCache {
-    private val cache = object : LruCache<String, ImageBitmap>(60) {}
+    private const val MAX_CACHE_SIZE_KB = 20 * 1024
+
+    private val cache = object : LruCache<String, ImageBitmap>(MAX_CACHE_SIZE_KB) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int {
+            return ((value.width * value.height * 4) / 1024).coerceAtLeast(1)
+        }
+    }
 
     fun get(key: String): ImageBitmap? = if (key.isNotEmpty()) cache.get(key) else null
 
     fun put(key: String, bitmap: ImageBitmap) {
         if (key.isNotEmpty()) cache.put(key, bitmap)
     }
+
+    fun remove(key: String) {
+        if (key.isNotEmpty()) cache.remove(key)
+    }
+}
+
+fun invalidateTrackCoverCache(
+    trackUri: Uri?,
+    albumId: Long = 0L,
+    customCoverUri: Uri? = null
+) {
+    customCoverUri?.toString()?.let { CoverMemoryCache.remove(it) }
+    trackUri?.toString()?.let { CoverMemoryCache.remove(it) }
+    if (albumId > 0L) CoverMemoryCache.remove("album_$albumId")
 }
 
 @Composable
 fun TrackCoverImage(
     albumId: Long,
     trackUri: Uri? = null,
+    customCoverUri: Uri? = null,
     showCover: Boolean,
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp
 ) {
     val context = LocalContext.current
-    val cacheKey = remember(trackUri, albumId) {
-        trackUri?.toString() ?: if (albumId > 0L) "album_$albumId" else ""
+    val cacheKey = remember(trackUri, customCoverUri, albumId) {
+        customCoverUri?.toString()
+            ?: trackUri?.toString()
+            ?: if (albumId > 0L) "album_$albumId" else ""
     }
 
     var bitmap by remember(cacheKey, showCover) {
@@ -55,7 +79,7 @@ fun TrackCoverImage(
     }
 
     LaunchedEffect(cacheKey, showCover) {
-        if (!showCover || trackUri == null) {
+        if (!showCover || cacheKey.isEmpty()) {
             bitmap = null
             return@LaunchedEffect
         }
@@ -67,7 +91,15 @@ fun TrackCoverImage(
         }
 
         val loaded = withContext(Dispatchers.IO) {
-            extractEmbeddedCoverBitmap(context, trackUri)?.asImageBitmap()
+            when {
+                customCoverUri != null -> decodeSampledUriBitmap(context, customCoverUri, maxSize = 500)?.asImageBitmap()
+                trackUri != null -> {
+                    extractEmbeddedCoverBitmap(context, trackUri)?.asImageBitmap()
+                        ?: if (albumId > 0L) loadAlbumArtBitmap(context, albumId)?.asImageBitmap() else null
+                }
+                albumId > 0L -> loadAlbumArtBitmap(context, albumId)?.asImageBitmap()
+                else -> null
+            }
         }
         if (loaded != null) {
             CoverMemoryCache.put(cacheKey, loaded)
@@ -97,6 +129,14 @@ fun TrackCoverImage(
     }
 }
 
+private fun loadAlbumArtBitmap(context: Context, albumId: Long): Bitmap? {
+    val albumArtUri = ContentUris.withAppendedId(
+        Uri.parse("content://media/external/audio/albumart"),
+        albumId
+    )
+    return decodeSampledUriBitmap(context, albumArtUri, maxSize = 300)
+}
+
 private fun extractEmbeddedCoverBitmap(context: Context, trackUri: Uri): Bitmap? {
     val retriever = MediaMetadataRetriever()
     return try {
@@ -105,6 +145,7 @@ private fun extractEmbeddedCoverBitmap(context: Context, trackUri: Uri): Bitmap?
 
         val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(embeddedBytes, 0, embeddedBytes.size, boundsOptions)
+        if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0) return null
 
         var inSampleSize = 1
         while (boundsOptions.outWidth / inSampleSize > 300 || boundsOptions.outHeight / inSampleSize > 300) {
@@ -120,5 +161,26 @@ private fun extractEmbeddedCoverBitmap(context: Context, trackUri: Uri): Bitmap?
             retriever.release()
         } catch (_: Exception) {
         }
+    }
+}
+
+private fun decodeSampledUriBitmap(context: Context, uri: Uri, maxSize: Int): Bitmap? {
+    return try {
+        val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, boundsOptions)
+        }
+        if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0) return null
+
+        var inSampleSize = 1
+        while (boundsOptions.outWidth / inSampleSize > maxSize || boundsOptions.outHeight / inSampleSize > maxSize) {
+            inSampleSize *= 2
+        }
+        val decodeOptions = BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, decodeOptions)
+        }
+    } catch (_: Exception) {
+        null
     }
 }

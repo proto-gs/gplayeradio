@@ -9,6 +9,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import sound.gplayeraudio.audio.AudioEqualizerManager
 
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
@@ -17,6 +18,7 @@ class PlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        AudioEqualizerManager.init(this)
 
         val audioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -29,7 +31,16 @@ class PlaybackService : MediaSessionService() {
             .build()
             .apply {
                 repeatMode = Player.REPEAT_MODE_OFF
+                addListener(object : Player.Listener {
+                    override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                        AudioEqualizerManager.attachToAudioSession(this@PlaybackService, audioSessionId)
+                    }
+                })
             }
+
+        if (exoPlayer.audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
+            AudioEqualizerManager.attachToAudioSession(this, exoPlayer.audioSessionId)
+        }
 
         player = exoPlayer
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
@@ -47,6 +58,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        AudioEqualizerManager.release()
         mediaSession?.run {
             player.release()
             release()

@@ -1,6 +1,5 @@
 package sound.gplayeraudio.ui.components
 
-
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -15,6 +14,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sign
 import kotlin.math.sin
 
 class MaterialCoverShape(private val shapeType: CoverShape) : Shape {
@@ -48,14 +49,14 @@ class MaterialCoverShape(private val shapeType: CoverShape) : Shape {
                 path.addOval(Rect(0f, 0f, w, h))
             }
             CoverShape.SQUIRCLE -> {
-                val n = 3.5
+                val exponent = 2.0 / 3.5
                 val steps = 120
                 for (i in 0..steps) {
                     val t = 2.0 * PI * i / steps
                     val cosT = cos(t)
                     val sinT = sin(t)
-                    val x = cx + r * Math.signum(cosT).toFloat() * Math.pow(abs(cosT), 2.0 / n).toFloat()
-                    val y = cy + r * Math.signum(sinT).toFloat() * Math.pow(abs(sinT), 2.0 / n).toFloat()
+                    val x = cx + r * sign(cosT).toFloat() * abs(cosT).pow(exponent).toFloat()
+                    val y = cy + r * sign(sinT).toFloat() * abs(sinT).pow(exponent).toFloat()
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
                 path.close()
@@ -139,4 +140,57 @@ class MaterialCoverShape(private val shapeType: CoverShape) : Shape {
         }
         path.close()
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MaterialCoverShape) return false
+        return shapeType == other.shapeType
+    }
+
+    override fun hashCode(): Int = shapeType.hashCode()
+}
+
+class SideArchShape(private val flatOnLeft: Boolean) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            if (flatOnLeft) {
+                moveTo(0f, 0f)
+                lineTo(w / 2f, 0f)
+                arcTo(
+                    rect = Rect(0f, 0f, w, h),
+                    startAngleDegrees = -90f,
+                    sweepAngleDegrees = 180f,
+                    forceMoveTo = false
+                )
+                lineTo(0f, h)
+                close()
+            } else {
+                moveTo(w, 0f)
+                lineTo(w, h)
+                lineTo(w / 2f, h)
+                arcTo(
+                    rect = Rect(0f, 0f, w, h),
+                    startAngleDegrees = 90f,
+                    sweepAngleDegrees = 180f,
+                    forceMoveTo = false
+                )
+                close()
+            }
+        }
+        return Outline.Generic(path)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SideArchShape) return false
+        return flatOnLeft == other.flatOnLeft
+    }
+
+    override fun hashCode(): Int = flatOnLeft.hashCode()
 }

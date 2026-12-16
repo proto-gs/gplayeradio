@@ -26,6 +26,8 @@ import kotlin.math.roundToInt
 @ExperimentalMaterial3Api
 @Composable
 fun MiniPlayerAppearanceScreen(
+    hidePlayerOnScroll: Boolean,
+    onHidePlayerOnScrollChanged: (Boolean) -> Unit,
     showProgress: Boolean,
     onShowProgressChanged: (Boolean) -> Unit,
     useMarquee: Boolean,
@@ -57,7 +59,6 @@ fun MiniPlayerAppearanceScreen(
         )
     }
 
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -73,7 +74,7 @@ fun MiniPlayerAppearanceScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Назад",
+                            contentDescription = appString(R.string.back),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
@@ -119,6 +120,15 @@ fun MiniPlayerAppearanceScreen(
                         onPrevious = { previewIndex = (previewIndex + 1) % sampleTracks.size }
                     )
                 }
+            }
+
+            item {
+                MiniPlayerSwitchRow(
+                    title = appString(R.string.hide_player_on_scroll),
+                    subtitle = appString(R.string.hide_player_subtitle),
+                    checked = hidePlayerOnScroll,
+                    onCheckedChange = onHidePlayerOnScrollChanged
+                )
             }
 
             item {

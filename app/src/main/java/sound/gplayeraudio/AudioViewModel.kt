@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import sound.gplayeraudio.data.applyOverridesToTracks
 import sound.gplayeraudio.data.fetchLocalAudioTracks
 import sound.gplayeraudio.data.loadTracksFromStorage
 import sound.gplayeraudio.data.saveTracksToStorage
@@ -27,6 +29,9 @@ private const val TAG = "AudioViewModel"
 class AudioViewModel : ViewModel() {
     private val _tracks = MutableStateFlow<List<AudioTrack>>(emptyList())
     val tracks: StateFlow<List<AudioTrack>> = _tracks.asStateFlow()
+
+    private val _allTracks = MutableStateFlow<List<AudioTrack>>(emptyList())
+    val allTracks: StateFlow<List<AudioTrack>> = _allTracks.asStateFlow()
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
@@ -47,7 +52,14 @@ class AudioViewModel : ViewModel() {
 
     fun setSortOrder(order: TrackSortOrder) {
         currentSortOrder = order
+        _allTracks.value = applyFilterAndSort(rawTracks, "", order)
         _tracks.value = applyFilterAndSort(rawTracks, currentSearchQuery, order)
+    }
+
+    fun updateSingleTrack(updatedTrack: AudioTrack) {
+        rawTracks = rawTracks.map { if (it.id == updatedTrack.id) updatedTrack else it }
+        _allTracks.value = applyFilterAndSort(rawTracks, "", currentSortOrder)
+        _tracks.value = applyFilterAndSort(rawTracks, currentSearchQuery, currentSortOrder)
     }
 
     private fun applyFilterAndSort(
@@ -83,20 +95,22 @@ class AudioViewModel : ViewModel() {
             try {
                 if (!isManualRefresh && rawTracks.isEmpty()) {
                     val savedTracks = withContext(Dispatchers.IO) {
-                        loadTracksFromStorage(appContext)
+                        applyOverridesToTracks(appContext, loadTracksFromStorage(appContext))
                     }
                     if (savedTracks.isNotEmpty() && rawTracks.isEmpty()) {
                         rawTracks = savedTracks
+                        _allTracks.value = applyFilterAndSort(savedTracks, "", currentSortOrder)
                         _tracks.value = applyFilterAndSort(savedTracks, currentSearchQuery, currentSortOrder)
                     }
                 }
 
                 val scannedTracks = withContext(Dispatchers.IO) {
-                    fetchLocalAudioTracks(appContext)
+                    applyOverridesToTracks(appContext, fetchLocalAudioTracks(appContext))
                 }
 
                 if (scannedTracks != rawTracks || isManualRefresh) {
                     rawTracks = scannedTracks
+                    _allTracks.value = applyFilterAndSort(scannedTracks, "", currentSortOrder)
                     _tracks.value = applyFilterAndSort(scannedTracks, currentSearchQuery, currentSortOrder)
                     withContext(Dispatchers.IO) {
                         saveTracksToStorage(appContext, scannedTracks)
@@ -106,9 +120,13 @@ class AudioViewModel : ViewModel() {
                 if (isManualRefresh) {
                     delay(450)
                 }
+                if (isManualRefresh) {
+                    _isRefreshing.value = false
+                }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 Log.e(TAG, "Ошибка при загрузке треков", e)
-            } finally {
                 if (isManualRefresh) {
                     _isRefreshing.value = false
                 }

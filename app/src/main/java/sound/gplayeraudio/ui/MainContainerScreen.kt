@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -26,6 +27,7 @@ import sound.gplayeraudio.model.*
 import sound.gplayeraudio.ui.components.FloatingBottomIsland
 import sound.gplayeraudio.ui.components.MiniPlayerBar
 import sound.gplayeraudio.ui.screens.library.MediaLibraryScreen
+import sound.gplayeraudio.ui.screens.playlists.PlaylistsScreen
 import sound.gplayeraudio.ui.screens.settings.*
 import kotlin.math.abs
 
@@ -39,15 +41,27 @@ fun MainContainerScreen(
     onCoverShapeChanged: (CoverShape) -> Unit,
     rotatePlayerCover: Boolean,
     onRotatePlayerCoverChanged: (Boolean) -> Unit,
+    playerMarquee: Boolean,
+    onPlayerMarqueeChanged: (Boolean) -> Unit,
+    showPlayerLyricsButton: Boolean,
+    onShowPlayerLyricsButtonChanged: (Boolean) -> Unit,
+    showPlayerQueueButton: Boolean,
+    onShowPlayerQueueButtonChanged: (Boolean) -> Unit,
+    framedPlayerControls: Boolean,
+    onFramedPlayerControlsChanged: (Boolean) -> Unit,
+    framedPlayerGrayFill: Boolean,
+    onFramedPlayerGrayFillChanged: (Boolean) -> Unit,
     playerSliderStyle: PlayerSliderStyle,
     onPlayerSliderStyleChanged: (PlayerSliderStyle) -> Unit,
     onTabSelected: (MainTab) -> Unit,
     tracks: List<AudioTrack>,
+    allTracks: List<AudioTrack> = tracks,
     listState: LazyListState,
     gridState: LazyGridState,
     isGridView: Boolean,
     onViewTypeChanged: (Boolean) -> Unit,
     onTrackSelected: (AudioTrack) -> Unit,
+    onPlayPlaylistTracks: (List<AudioTrack>, Int) -> Unit,
     appLanguage: AppLanguage,
     onAppLanguageChanged: (AppLanguage) -> Unit,
     themeMode: AppThemeMode,
@@ -60,6 +74,10 @@ fun MainContainerScreen(
     onNavScaleChanged: (Float) -> Unit,
     showNavLabels: Boolean,
     onShowNavLabelsChanged: (Boolean) -> Unit,
+    navSpringBounce: Boolean,
+    onNavSpringBounceChanged: (Boolean) -> Unit,
+    showNavSearchButton: Boolean,
+    onShowNavSearchButtonChanged: (Boolean) -> Unit,
     showTrackCovers: Boolean,
     onShowTrackCoversChanged: (Boolean) -> Unit,
     showSearchButton: Boolean,
@@ -74,6 +92,8 @@ fun MainContainerScreen(
     onRefreshLibrary: () -> Unit,
     currentSortOrder: TrackSortOrder,
     onSortOrderChanged: (TrackSortOrder) -> Unit,
+    activeTrackClickAction: ActiveTrackClickAction,
+    onActiveTrackClickActionChanged: (ActiveTrackClickAction) -> Unit,
     activeTrack: AudioTrack?,
     isPlaying: Boolean,
     onTogglePlayPause: () -> Unit,
@@ -92,28 +112,70 @@ fun MainContainerScreen(
     onShowMiniSkipButtonsChanged: (Boolean) -> Unit,
     miniPlayerScale: Float,
     onMiniPlayerScaleChanged: (Float) -> Unit,
+    isPlaylistsGridView: Boolean = false,
+    onPlaylistsViewTypeChanged: (Boolean) -> Unit = {},
+    addPlaylistButtonInHeader: Boolean = false,
+    onAddPlaylistButtonInHeaderChanged: (Boolean) -> Unit = {},
+    playlistActiveTrackClickAction: ActiveTrackClickAction = ActiveTrackClickAction.PAUSE_RESUME,
+    onPlaylistActiveTrackClickActionChanged: (ActiveTrackClickAction) -> Unit = {},
+    hideAutoPlaylists: Boolean = false,
+    onHideAutoPlaylistsChanged: (Boolean) -> Unit = {},
 ) {
+
     var isThemeScreenOpen by remember { mutableStateOf(false) }
     var isLanguageScreenOpen by remember { mutableStateOf(false) }
     var isAboutScreenOpen by remember { mutableStateOf(false) }
     var isSupportScreenOpen by remember { mutableStateOf(false) }
     var isLibraryAppearanceOpen by remember { mutableStateOf(false) }
+    var isPlaylistsAppearanceOpen by remember { mutableStateOf(false) }
     var isPlayerAppearanceOpen by remember { mutableStateOf(false) }
     var isMiniPlayerAppearanceOpen by remember { mutableStateOf(false) }
+    var isNavigationAppearanceOpen by remember { mutableStateOf(false) }
+    var isEqualizerScreenOpen by remember { mutableStateOf(false) }
+    var isSearchActive by remember { mutableStateOf(false) }
 
+    val isAnySubScreenOpen = isThemeScreenOpen ||
+            isLanguageScreenOpen ||
+            isAboutScreenOpen ||
+            isSupportScreenOpen ||
+            isLibraryAppearanceOpen ||
+            isPlaylistsAppearanceOpen ||
+            isPlayerAppearanceOpen ||
+            isMiniPlayerAppearanceOpen ||
+            isNavigationAppearanceOpen ||
+            isEqualizerScreenOpen
+
+    LaunchedEffect(showSearchButton, showNavSearchButton) {
+        if (!showSearchButton && !showNavSearchButton && isSearchActive) {
+            isSearchActive = false
+            onSearchQueryChanged("")
+        }
+    }
+
+    val settingsScrollState = rememberScrollState()
     var isScrollingDown by remember { mutableStateOf(false) }
+    var isPlaylistsScrollingDown by remember { mutableStateOf(false) }
 
-    val scrollPosition by remember(isGridView, gridState, listState) {
+    val scrollPosition by remember(selectedTab, isGridView, gridState, listState, settingsScrollState) {
         derivedStateOf {
-            if (isGridView) {
-                gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
-            } else {
-                listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+            when (selectedTab) {
+                MainTab.LIBRARY -> {
+                    if (isGridView) {
+                        gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+                    } else {
+                        listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                    }
+                }
+                MainTab.PLAYLISTS -> 0 to 0
+                MainTab.SETTINGS -> {
+                    0 to settingsScrollState.value
+                }
             }
         }
     }
     val (currentIndex, currentOffset) = scrollPosition
 
+    var prevTab by remember { mutableStateOf(selectedTab) }
     var prevIndex by remember { mutableIntStateOf(currentIndex) }
     var prevOffset by remember { mutableIntStateOf(currentOffset) }
     var miniProgress by remember { mutableFloatStateOf(0f) }
@@ -136,10 +198,20 @@ fun MainContainerScreen(
     }
 
     LaunchedEffect(currentIndex, currentOffset, selectedTab) {
-        if (selectedTab != MainTab.LIBRARY) {
+        if (selectedTab != prevTab) {
             isScrollingDown = false
+            isPlaylistsScrollingDown = false
+            if (selectedTab != MainTab.LIBRARY && isSearchActive) {
+                isSearchActive = false
+                onSearchQueryChanged("")
+            }
+            prevTab = selectedTab
+            prevIndex = currentIndex
+            prevOffset = currentOffset
             return@LaunchedEffect
         }
+        if (selectedTab == MainTab.PLAYLISTS) return@LaunchedEffect
+
         if (currentIndex != prevIndex) {
             isScrollingDown = currentIndex > prevIndex
         } else if (currentOffset != prevOffset) {
@@ -151,9 +223,15 @@ fun MainContainerScreen(
         prevOffset = currentOffset
     }
 
-    val isAtTop = currentIndex == 0 && currentOffset == 0
-    val shouldHideNav = hideNavOnScroll && isScrollingDown && !isAtTop && selectedTab == MainTab.LIBRARY
-    val shouldHidePlayer = hidePlayerOnScroll && isScrollingDown && !isAtTop && selectedTab == MainTab.LIBRARY
+    val isAtTop = selectedTab != MainTab.PLAYLISTS && currentIndex == 0 && currentOffset == 0
+    val effectiveScrollingDown = if (selectedTab == MainTab.PLAYLISTS) {
+        isPlaylistsScrollingDown
+    } else {
+        isScrollingDown && !isAtTop
+    }
+    val shouldHideNav = isAnySubScreenOpen || (hideNavOnScroll && effectiveScrollingDown)
+    val shouldHidePlayer = isAnySubScreenOpen || (hidePlayerOnScroll && effectiveScrollingDown)
+
 
     Box(
         modifier = Modifier
@@ -184,6 +262,8 @@ fun MainContainerScreen(
                         isGridView = isGridView,
                         showTrackCovers = showTrackCovers,
                         showSearchButton = showSearchButton,
+                        isSearchActive = isSearchActive,
+                        onSearchActiveChanged = { isSearchActive = it },
                         searchQuery = searchQuery,
                         onSearchQueryChanged = onSearchQueryChanged,
                         showRefreshButton = showRefreshButton,
@@ -196,6 +276,23 @@ fun MainContainerScreen(
                         onRequestPermissionAgain = onRequestPermissionAgain
                     )
                 }
+                MainTab.PLAYLISTS -> {
+                    PlaylistsScreen(
+                        allTracks = allTracks,
+                        activeTrack = activeTrack,
+                        showTrackCovers = showTrackCovers,
+                        hasMiniPlayer = activeTrack != null && !shouldHidePlayer,
+                        appLanguage = appLanguage,
+                        isGridView = isPlaylistsGridView,
+                        hideAutoPlaylists = hideAutoPlaylists,
+                        onViewTypeChanged = onPlaylistsViewTypeChanged,
+                        addPlaylistButtonInHeader = addPlaylistButtonInHeader,
+                        onPlayTracksList = onPlayPlaylistTracks,
+                        onScrollDirectionChanged = { scrollingDown ->
+                            isPlaylistsScrollingDown = scrollingDown
+                        }
+                    )
+                }
 
                 MainTab.SETTINGS -> {
                     SettingsScreen(
@@ -204,14 +301,17 @@ fun MainContainerScreen(
                         onOpenThemeSettings = { isThemeScreenOpen = true },
                         onOpenLanguageSettings = { isLanguageScreenOpen = true },
                         onOpenPlayerAppearance = { isPlayerAppearanceOpen = true },
+                        onOpenNavigationAppearance = { isNavigationAppearanceOpen = true },
+                        onOpenEqualizer = { isEqualizerScreenOpen = true },
                         onOpenMiniPlayerAppearance = { isMiniPlayerAppearanceOpen = true },
                         onOpenLibraryAppearance = { isLibraryAppearanceOpen = true },
-                        onOpenAbout = { isAboutScreenOpen = true }
+                        onOpenAbout = { isAboutScreenOpen = true },
+                        scrollState = settingsScrollState,
+                        onOpenPlaylistsAppearance = { isPlaylistsAppearanceOpen = true },
                     )
                 }
             }
         }
-
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -251,9 +351,28 @@ fun MainContainerScreen(
             ) {
                 FloatingBottomIsland(
                     selectedTab = selectedTab,
-                    onTabSelected = onTabSelected,
+                    onTabSelected = { targetTab ->
+                        if (targetTab != MainTab.LIBRARY && isSearchActive) {
+                            isSearchActive = false
+                            onSearchQueryChanged("")
+                        }
+                        onTabSelected(targetTab)
+                    },
                     scale = navScale,
-                    showLabels = showNavLabels
+                    showLabels = showNavLabels,
+                    springBounce = navSpringBounce,
+                    showSearchButton = showNavSearchButton,
+                    isSearchActive = isSearchActive && selectedTab == MainTab.LIBRARY,
+                    onSearchClick = {
+                        if (selectedTab != MainTab.LIBRARY) {
+                            onTabSelected(MainTab.LIBRARY)
+                            isSearchActive = true
+                        } else {
+                            val nextState = !isSearchActive
+                            isSearchActive = nextState
+                            if (!nextState) onSearchQueryChanged("")
+                        }
+                    }
                 )
             }
         }
@@ -276,23 +395,34 @@ fun MainContainerScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             LibraryAppearanceScreen(
-                hideNavOnScroll = hideNavOnScroll,
-                onHideNavOnScrollChanged = onHideNavOnScrollChanged,
-                hidePlayerOnScroll = hidePlayerOnScroll,
-                onHidePlayerOnScrollChanged = onHidePlayerOnScrollChanged,
-                navScale = navScale,
-                onNavScaleChanged = onNavScaleChanged,
-                showNavLabels = showNavLabels,
-                onShowNavLabelsChanged = onShowNavLabelsChanged,
                 showTrackCovers = showTrackCovers,
+                onShowTrackCoversChanged = onShowTrackCoversChanged,
                 showSearchButton = showSearchButton,
                 onShowSearchButtonChanged = onShowSearchButtonChanged,
                 showRefreshButton = showRefreshButton,
                 onShowRefreshButtonChanged = onShowRefreshButtonChanged,
                 autoRefreshLibrary = autoRefreshLibrary,
                 onAutoRefreshLibraryChanged = onAutoRefreshLibraryChanged,
-                onShowTrackCoversChanged = onShowTrackCoversChanged,
+                activeTrackClickAction = activeTrackClickAction,
+                onActiveTrackClickActionChanged = onActiveTrackClickActionChanged,
+                appLanguage = appLanguage,
                 onBack = { isLibraryAppearanceOpen = false }
+            )
+        }
+        AnimatedVisibility(
+            visible = isPlaylistsAppearanceOpen,
+            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
+            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            PlaylistsAppearanceScreen(
+                addPlaylistButtonInHeader = addPlaylistButtonInHeader,
+                onAddPlaylistButtonInHeaderChanged = onAddPlaylistButtonInHeaderChanged,
+                hideAutoPlaylists = hideAutoPlaylists,
+                onHideAutoPlaylistsChanged = onHideAutoPlaylistsChanged,
+                activeTrackClickAction = playlistActiveTrackClickAction,
+                onActiveTrackClickActionChanged = onPlaylistActiveTrackClickActionChanged,
+                onBack = { isPlaylistsAppearanceOpen = false }
             )
         }
         AnimatedVisibility(
@@ -302,6 +432,8 @@ fun MainContainerScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             MiniPlayerAppearanceScreen(
+                hidePlayerOnScroll = hidePlayerOnScroll,
+                onHidePlayerOnScrollChanged = onHidePlayerOnScrollChanged,
                 showProgress = showMiniProgress,
                 onShowProgressChanged = onShowMiniProgressChanged,
                 useMarquee = miniMarquee,
@@ -328,8 +460,50 @@ fun MainContainerScreen(
                 onShapeSelected = onCoverShapeChanged,
                 rotateCover = rotatePlayerCover,
                 onRotateCoverChanged = onRotatePlayerCoverChanged,
+                useMarquee = playerMarquee,
+                onUseMarqueeChanged = onPlayerMarqueeChanged,
+                showLyricsButton = showPlayerLyricsButton,
+                onShowLyricsButtonChanged = onShowPlayerLyricsButtonChanged,
+                showQueueButton = showPlayerQueueButton,
+                onShowQueueButtonChanged = onShowPlayerQueueButtonChanged,
+                framedControls = framedPlayerControls,
+                onFramedControlsChanged = onFramedPlayerControlsChanged,
+                framedGrayFill = framedPlayerGrayFill,
+                onFramedGrayFillChanged = onFramedPlayerGrayFillChanged,
                 appLanguage = appLanguage,
                 onBack = { isPlayerAppearanceOpen = false }
+            )
+        }
+        AnimatedVisibility(
+            visible = isNavigationAppearanceOpen,
+            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
+            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            NavigationAppearanceScreen(
+                hideNavOnScroll = hideNavOnScroll,
+                onHideNavOnScrollChanged = onHideNavOnScrollChanged,
+                navScale = navScale,
+                onNavScaleChanged = onNavScaleChanged,
+                showNavLabels = showNavLabels,
+                onShowNavLabelsChanged = onShowNavLabelsChanged,
+                springBounce = navSpringBounce,
+                onSpringBounceChanged = onNavSpringBounceChanged,
+                showNavSearchButton = showNavSearchButton,
+                onShowNavSearchButtonChanged = onShowNavSearchButtonChanged,
+                appLanguage = appLanguage,
+                onBack = { isNavigationAppearanceOpen = false }
+            )
+        }
+        AnimatedVisibility(
+            visible = isEqualizerScreenOpen,
+            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
+            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            EqualizerScreen(
+                appLanguage = appLanguage,
+                onBack = { isEqualizerScreenOpen = false }
             )
         }
         AnimatedVisibility(

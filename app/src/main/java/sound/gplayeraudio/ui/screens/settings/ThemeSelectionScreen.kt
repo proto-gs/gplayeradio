@@ -42,7 +42,7 @@ fun ThemeSelectionScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Назад",
+                            contentDescription = appString(R.string.back),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
                     }

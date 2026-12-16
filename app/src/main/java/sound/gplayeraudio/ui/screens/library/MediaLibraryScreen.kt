@@ -53,6 +53,8 @@ fun MediaLibraryScreen(
     isGridView: Boolean,
     showTrackCovers: Boolean = true,
     showSearchButton: Boolean = true,
+    isSearchActive: Boolean = false,
+    onSearchActiveChanged: (Boolean) -> Unit = {},
     searchQuery: String = "",
     onSearchQueryChanged: (String) -> Unit = {},
     showRefreshButton: Boolean = true,
@@ -65,15 +67,7 @@ fun MediaLibraryScreen(
     onRequestPermissionAgain: () -> Unit
 ) {
     var isSortMenuExpanded by remember { mutableStateOf(false) }
-    var isSearchActive by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(showSearchButton) {
-        if (!showSearchButton && isSearchActive) {
-            isSearchActive = false
-            onSearchQueryChanged("")
-        }
-    }
 
     LaunchedEffect(isSearchActive) {
         if (isSearchActive) {
@@ -85,7 +79,7 @@ fun MediaLibraryScreen(
     }
 
     BackHandler(enabled = isSearchActive) {
-        isSearchActive = false
+        onSearchActiveChanged(false)
         onSearchQueryChanged("")
     }
 
@@ -96,7 +90,7 @@ fun MediaLibraryScreen(
                     if (isSearchActive) {
                         IconButton(
                             onClick = {
-                                isSearchActive = false
+                                onSearchActiveChanged(false)
                                 onSearchQueryChanged("")
                             }
                         ) {
@@ -155,7 +149,7 @@ fun MediaLibraryScreen(
                         }
                     } else {
                         if (showSearchButton) {
-                            IconButton(onClick = { isSearchActive = true }) {
+                            IconButton(onClick = { onSearchActiveChanged(true) }) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = appString(R.string.search_tracks),
@@ -265,7 +259,7 @@ fun MediaLibraryScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(onClick = onRequestPermissionAgain) {
-                    Text(text = "Предоставить доступ")
+                    Text(text = appString(R.string.grant_access))
                 }
             }
         } else if (tracks.isEmpty()) {
@@ -353,6 +347,7 @@ fun TrackListItem(
         TrackCoverImage(
             albumId = track.albumId,
             trackUri = track.uri,
+            customCoverUri = track.customCoverUri,
             showCover = showCover,
             modifier = Modifier
                 .size(56.dp)
@@ -428,6 +423,7 @@ fun TrackGridItem(
         TrackCoverImage(
             albumId = track.albumId,
             trackUri = track.uri,
+            customCoverUri = track.customCoverUri,
             showCover = showCover,
             modifier = Modifier
                 .aspectRatio(1f)

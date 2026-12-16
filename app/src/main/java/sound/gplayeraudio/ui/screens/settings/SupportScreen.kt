@@ -1,5 +1,6 @@
 package sound.gplayeraudio.ui.screens.settings
 
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -51,15 +52,13 @@ fun SupportScreen(
     val context = LocalContext.current
 
     val copiedTemplate = appString(R.string.support_wallet_copied)
+    val openLinkError = appString(R.string.error_open_link)
 
     val copyWallet: (String, String) -> Unit = { name, address ->
         if (address.isNotBlank()) {
             clipboardManager.setText(AnnotatedString(address))
-            Toast.makeText(
-                context,
-                String.format(copiedTemplate, name),
-                Toast.LENGTH_SHORT
-            ).show()
+            val message = runCatching { String.format(copiedTemplate, name) }.getOrDefault(name)
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -68,7 +67,8 @@ fun SupportScreen(
             try {
                 uriHandler.openUri(url)
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e("SupportScreen", "Failed to open url: $url", e)
+                Toast.makeText(context, openLinkError, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -78,7 +78,6 @@ fun SupportScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -111,7 +110,6 @@ fun SupportScreen(
                 .verticalScroll(scrollState)
                 .padding(bottom = 32.dp)
         ) {
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -155,7 +153,6 @@ fun SupportScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
-
 
             Text(
                 text = appString(R.string.support_roadmap_header),
@@ -204,7 +201,6 @@ fun SupportScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-
             SupportActionCard(
                 icon = painterResource(id = R.drawable.ic_cloudtips),
                 title = appString(R.string.support_cloudtips_title),
@@ -214,7 +210,6 @@ fun SupportScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-
             SupportActionCard(
                 icon = painterResource(id = R.drawable.ic_yookassa),
                 title = appString(R.string.support_yookassa_title),
@@ -223,7 +218,6 @@ fun SupportScreen(
             )
 
             Spacer(modifier = Modifier.height(24.dp))
-
 
             Text(
                 text = appString(R.string.support_section_global),
@@ -235,7 +229,6 @@ fun SupportScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-
             SupportActionCard(
                 icon = painterResource(id = R.drawable.ic_usdt),
                 title = "USDT (BEP-20)",
@@ -245,6 +238,15 @@ fun SupportScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            SupportActionCard(
+                icon = painterResource(id = R.drawable.ic_usdt),
+                title = "USDT (TRC-20)",
+                subtitle = appString(R.string.support_usdt_trc20_subtitle),
+                onClick = { copyWallet("USDT TRC-20", BuildConfig.WALLET_USDT_TRC20) }
+            )
+
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             SupportActionCard(
                 icon = painterResource(id = R.drawable.ic_ltc),
@@ -255,13 +257,22 @@ fun SupportScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-
             SupportActionCard(
                 icon = painterResource(id = R.drawable.ic_sol),
                 title = "Solana (SOL)",
                 subtitle = appString(R.string.support_sol_subtitle),
                 onClick = { copyWallet("Solana (SOL)", BuildConfig.WALLET_SOL) }
             )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            SupportActionCard(
+                icon = painterResource(id = R.drawable.ic_ton),
+                title = "Toncoin (TON)",
+                subtitle = appString(R.string.support_ton_subtitle),
+                onClick = { copyWallet("Toncoin (TON)", BuildConfig.WALLET_TON) }
+            )
+
         }
     }
 }

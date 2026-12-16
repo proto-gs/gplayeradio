@@ -37,7 +37,7 @@ import sound.gplayeraudio.BuildConfig
 import sound.gplayeraudio.R
 import sound.gplayeraudio.model.AppLanguage
 import sound.gplayeraudio.ui.theme.appString
-
+import androidx.compose.material.icons.rounded.Language
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutAppScreen(
@@ -48,6 +48,7 @@ fun AboutAppScreen(
     BackHandler(enabled = true) {
         onBack()
     }
+    val openLinkError = appString(R.string.error_open_link)
 
     val scrollState = rememberScrollState()
     val uriHandler = LocalUriHandler.current
@@ -61,16 +62,15 @@ fun AboutAppScreen(
     val topBarTitleAlpha = ((scrollProgress - 0.55f) / 0.45f).coerceIn(0f, 1f)
     val logoAlpha = (1f - scrollProgress * 1.3f).coerceIn(0f, 1f)
 
-    val openLink: (String) -> Unit = { url ->
-        if (url.isNotBlank()) {
-            try {
-                uriHandler.openUri(url)
-            } catch (e: Exception) {
-                Log.e("AboutAppScreen", "Failed to open URL: $url", e)
-                Toast.makeText(context, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show()
-            }
+    fun openLink(url: String) {
+        try {
+            uriHandler.openUri(url)
+        } catch (e: Exception) {
+            Log.e("AboutAppScreen", "Failed to open url: $url", e)
+            Toast.makeText(context, openLinkError, Toast.LENGTH_SHORT).show()
         }
     }
+
 
     Box(
         modifier = Modifier
@@ -254,6 +254,35 @@ fun AboutAppScreen(
                 subtitle = appString(R.string.license_androidx_subtitle),
                 onClick = { openLink("https://github.com/androidx/androidx/") }
             )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AboutActionCard(
+                icon = Icons.Default.MusicNote,
+                title = "JAudioTagger",
+                subtitle = appString(R.string.license_jaudiotagger_subtitle),
+                onClick = { openLink("https://github.com/AdrienPoupa/jaudiotagger") }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = appString(R.string.about_section_extra),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            AboutActionCard(
+                icon = Icons.Rounded.Language,
+                title = appString(R.string.about_website_title),
+                subtitle = appString(R.string.about_website_subtitle),
+                onClick = { openLink("https://gplayeraudio.apk.com/") }
+            )
+
             Spacer(modifier = Modifier.height(32.dp))
         }
         Row(

@@ -31,7 +31,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = 3
-        versionName = "2.0.1"
+        versionName = "2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val supportUrl = localProperties.getProperty("SUPPORT_URL") ?: ""
@@ -59,6 +59,11 @@ android {
         buildConfigField("String", "WALLET_USDT_BEP20", "\"$walletUsdtBep20\"")
         buildConfigField("String", "WALLET_LTC", "\"$walletLtc\"")
         buildConfigField("String", "WALLET_SOL", "\"$walletSol\"")
+        val walletTon = localProperties.getProperty("WALLET_TON") ?: ""
+        buildConfigField("String", "WALLET_TON", "\"$walletTon\"")
+        val walletUsdtTrc20 = localProperties.getProperty("WALLET_USDT_TRC20") ?: ""
+        buildConfigField("String", "WALLET_USDT_TRC20", "\"$walletUsdtTrc20\"")
+
 
 
     }
@@ -112,6 +117,7 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("com.github.AdrienPoupa:jaudiotagger:2.2.3")
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -119,4 +125,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+
+
 }

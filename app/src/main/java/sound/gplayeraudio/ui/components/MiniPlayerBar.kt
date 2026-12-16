@@ -1,7 +1,5 @@
 package sound.gplayeraudio.ui.components
 
-
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -37,7 +35,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import sound.gplayeraudio.R
 import sound.gplayeraudio.model.AudioTrack
+import sound.gplayeraudio.ui.theme.appString
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -96,15 +96,15 @@ fun MiniPlayerBar(
                         val threshold = 60f
                         if (abs(dragOffsetX) > abs(dragOffsetY)) {
                             if (dragOffsetX < -threshold) {
-                                onNext()
+                                currentOnNext()
                             } else if (dragOffsetX > threshold) {
-                                onPrevious()
+                                currentOnPrevious()
                             }
                         } else {
                             if (dragOffsetY < -threshold) {
-                                onClick()
+                                currentOnClick()
                             } else if (dragOffsetY > threshold) {
-                                onDismiss()
+                                currentOnDismiss()
                             }
                         }
                         dragOffsetX = 0f
@@ -144,6 +144,8 @@ fun MiniPlayerBar(
         ) {
             TrackCoverImage(
                 albumId = track.albumId,
+                trackUri = track.uri,
+                customCoverUri = track.customCoverUri,
                 showCover = showCover,
                 modifier = Modifier
                     .size((40 * scale).dp)
@@ -159,9 +161,9 @@ fun MiniPlayerBar(
                         targetState = track,
                         transitionSpec = {
                             (slideInHorizontally(tween(250)) { it / 2 } + fadeIn(tween(250)))
-                                .togetherWith(slideOutHorizontally(tween(200)) { -it / 2 } + fadeOut(
-                                    tween(200)
-                                ))
+                                .togetherWith(
+                                    slideOutHorizontally(tween(200)) { -it / 2 } + fadeOut(tween(200))
+                                )
                         },
                         label = "MiniPlayerTrackAnim"
                     ) { currentTrack ->
@@ -189,7 +191,7 @@ fun MiniPlayerBar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.SkipPrevious,
-                        contentDescription = "Предыдущий трек",
+                        contentDescription = appString(R.string.previous_track),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size((22 * scale).dp)
                     )
@@ -202,7 +204,7 @@ fun MiniPlayerBar(
             ) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = "Пауза / Воспроизведение",
+                    contentDescription = appString(R.string.play_pause),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size((24 * scale).dp)
                 )
@@ -215,7 +217,7 @@ fun MiniPlayerBar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.SkipNext,
-                        contentDescription = "Следующий трек",
+                        contentDescription = appString(R.string.next_track),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size((22 * scale).dp)
                     )

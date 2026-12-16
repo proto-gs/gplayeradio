@@ -1,6 +1,5 @@
 package sound.gplayeraudio.model
 
-
 import android.net.Uri
 
 data class AudioTrack(
@@ -9,5 +8,7 @@ data class AudioTrack(
     val title: String,
     val artist: String,
     val duration: Long,
-    val albumId: Long
+    val albumId: Long,
+    val customCoverUri: Uri? = null
 )
+

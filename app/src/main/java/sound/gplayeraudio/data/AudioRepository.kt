@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
+import sound.gplayeraudio.R
 import sound.gplayeraudio.model.AudioTrack
 import java.io.File
 
@@ -35,6 +36,8 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
     val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
     val selectionArgs = arrayOf(MIN_DURATION_MS.toString())
     val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+    val unknownTrack = context.getString(R.string.unknown_track)
+    val unknownArtist = context.getString(R.string.unknown_artist)
 
     try {
         context.contentResolver.query(
@@ -54,18 +57,26 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
-                val title = if (titleColumn != -1) cursor.getString(titleColumn) else null
-                val artist = if (artistColumn != -1) cursor.getString(artistColumn) else null
+                val rawTitle = if (titleColumn != -1) cursor.getString(titleColumn) else null
+                val rawArtist = if (artistColumn != -1) cursor.getString(artistColumn) else null
                 val duration = if (durationColumn != -1) cursor.getLong(durationColumn) else 0L
                 val albumId = if (albumIdColumn != -1) cursor.getLong(albumIdColumn) else 0L
                 val contentUri = ContentUris.withAppendedId(collection, id)
+
+                val cleanTitle = rawTitle
+                    ?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                    ?: unknownTrack
+
+                val cleanArtist = rawArtist
+                    ?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                    ?: unknownArtist
 
                 tracks.add(
                     AudioTrack(
                         id = id,
                         uri = contentUri,
-                        title = title ?: "Неизвестный трек",
-                        artist = artist ?: "Неизвестный исполнитель",
+                        title = cleanTitle,
+                        artist = cleanArtist,
                         duration = duration,
                         albumId = albumId
                     )
@@ -114,6 +125,9 @@ fun loadTracksFromStorage(context: Context): List<AudioTrack> {
     if (!file.exists()) return emptyList()
 
     val result = mutableListOf<AudioTrack>()
+    val unknownTrack = context.getString(R.string.unknown_track)
+    val unknownArtist = context.getString(R.string.unknown_artist)
+
     try {
         val jsonString = file.readText()
         if (jsonString.isBlank()) return emptyList()
@@ -128,8 +142,8 @@ fun loadTracksFromStorage(context: Context): List<AudioTrack> {
                 AudioTrack(
                     id = obj.optLong(KEY_ID, 0L),
                     uri = Uri.parse(uriString),
-                    title = obj.optString(KEY_TITLE, "Неизвестный трек"),
-                    artist = obj.optString(KEY_ARTIST, "Неизвестный исполнитель"),
+                    title = obj.optString(KEY_TITLE).ifBlank { unknownTrack },
+                    artist = obj.optString(KEY_ARTIST).ifBlank { unknownArtist },
                     duration = obj.optLong(KEY_DURATION, 0L),
                     albumId = obj.optLong(KEY_ALBUM_ID, 0L)
                 )

@@ -42,6 +42,30 @@ fun PlayerProgressSlider(
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val wavePath = remember { Path() }
 
+    val seekGestureModifier = Modifier
+        .pointerInput(Unit) {
+            detectTapGestures { offset ->
+                if (size.width > 0) {
+                    currentOnValueChange((offset.x / size.width).coerceIn(0f, 1f))
+                }
+            }
+        }
+        .pointerInput(Unit) {
+            detectHorizontalDragGestures(
+                onDragStart = { offset ->
+                    if (size.width > 0) {
+                        currentOnValueChange((offset.x / size.width).coerceIn(0f, 1f))
+                    }
+                },
+                onHorizontalDrag = { change, _ ->
+                    change.consume()
+                    if (size.width > 0) {
+                        currentOnValueChange((change.position.x / size.width).coerceIn(0f, 1f))
+                    }
+                }
+            )
+        }
+
     when (style) {
         PlayerSliderStyle.CLASSIC -> {
             Slider(
@@ -74,19 +98,7 @@ fun PlayerProgressSlider(
                 modifier = modifier
                     .fillMaxWidth()
                     .height(32.dp)
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            val newProgress = (offset.x / size.width).coerceIn(0f, 1f)
-                            currentOnValueChange(newProgress)
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            val newProgress = (change.position.x / size.width).coerceIn(0f, 1f)
-                            currentOnValueChange(newProgress)
-                        }
-                    }
+                    .then(seekGestureModifier)
             ) {
                 val width = size.width
                 val centerY = size.height / 2f
@@ -143,19 +155,7 @@ fun PlayerProgressSlider(
                 modifier = modifier
                     .fillMaxWidth()
                     .height(28.dp)
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            val newProgress = (offset.x / size.width).coerceIn(0f, 1f)
-                            currentOnValueChange(newProgress)
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            val newProgress = (change.position.x / size.width).coerceIn(0f, 1f)
-                            currentOnValueChange(newProgress)
-                        }
-                    }
+                    .then(seekGestureModifier)
             ) {
                 val width = size.width
                 val centerY = size.height / 2f
