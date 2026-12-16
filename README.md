@@ -32,7 +32,7 @@ To build and run this project, you will need **Android Studio** (or any compatib
 
 1. Clone the repository:
    ```bash
-   [git clone https://github.com](https://github.com/proto-gs/gplayeradio)
+   https://github.com/proto-gs/gplayeradio
    ```
 2. Open **Android Studio** and select **File -> Open** (or **Get from VCS** on the welcome screen) and choose the cloned project folder.
 3. Wait for Gradle sync to complete, then build and run the debug APK:
