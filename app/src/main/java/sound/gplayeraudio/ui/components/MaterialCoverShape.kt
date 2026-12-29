@@ -68,8 +68,8 @@ class MaterialCoverShape(private val shapeType: CoverShape) : Shape {
                 path.lineTo(0f, cy)
                 path.close()
             }
-            CoverShape.PENTAGON -> buildPolygonPath(path, cx, cy, r, 5, -PI / 2.0)
-            CoverShape.HEXAGON -> buildPolygonPath(path, cx, cy, r, 6, -PI / 2.0)
+            CoverShape.PENTAGON -> buildPolygonPath(path, cx, cy, r, 5)
+            CoverShape.HEXAGON -> buildPolygonPath(path, cx, cy, r, 6)
             CoverShape.COOKIE -> buildPolarWavePath(path, cx, cy, r, lobes = 8, depth = 0.08f)
             CoverShape.WAVE -> buildPolarWavePath(path, cx, cy, r, lobes = 12, depth = 0.06f)
             CoverShape.FLOWER -> buildPolarWavePath(path, cx, cy, r, lobes = 6, depth = 0.16f)
@@ -114,7 +114,7 @@ class MaterialCoverShape(private val shapeType: CoverShape) : Shape {
     }
 
     private fun buildPolygonPath(
-        path: Path, cx: Float, cy: Float, r: Float, sides: Int, startAngle: Double
+        path: Path, cx: Float, cy: Float, r: Float, sides: Int, startAngle: Double = -PI / 2.0
     ) {
         for (i in 0 until sides) {
             val angle = startAngle + 2.0 * PI * i / sides

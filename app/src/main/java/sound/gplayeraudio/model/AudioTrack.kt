@@ -1,7 +1,9 @@
 package sound.gplayeraudio.model
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 
+@Immutable
 data class AudioTrack(
     val id: Long,
     val uri: Uri,
@@ -9,6 +11,6 @@ data class AudioTrack(
     val artist: String,
     val duration: Long,
     val albumId: Long,
-    val customCoverUri: Uri? = null
+    val customCoverUri: Uri? = null,
+    val folderPath: String = ""
 )
-

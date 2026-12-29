@@ -7,13 +7,14 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -42,57 +43,59 @@ fun PlayerProgressSlider(
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val wavePath = remember { Path() }
 
-    val seekGestureModifier = Modifier
-        .pointerInput(Unit) {
-            detectTapGestures { offset ->
+    val seekGestureModifier = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
+            if (size.width > 0) {
+                currentOnValueChange((down.position.x / size.width).coerceIn(0f, 1f))
+            }
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                change.consume()
                 if (size.width > 0) {
-                    currentOnValueChange((offset.x / size.width).coerceIn(0f, 1f))
+                    currentOnValueChange((change.position.x / size.width).coerceIn(0f, 1f))
                 }
             }
         }
-        .pointerInput(Unit) {
-            detectHorizontalDragGestures(
-                onDragStart = { offset ->
-                    if (size.width > 0) {
-                        currentOnValueChange((offset.x / size.width).coerceIn(0f, 1f))
-                    }
-                },
-                onHorizontalDrag = { change, _ ->
-                    change.consume()
-                    if (size.width > 0) {
-                        currentOnValueChange((change.position.x / size.width).coerceIn(0f, 1f))
-                    }
-                }
-            )
-        }
+    }
 
     when (style) {
         PlayerSliderStyle.CLASSIC -> {
             Slider(
-                value = value.coerceIn(0f, 1f),
+                state = rememberSliderState(
+                    value = value.coerceIn(0f, 1f),
+                    trackRange = 0f..1f
+                ),
                 onValueChange = currentOnValueChange,
+                modifier = Modifier.fillMaxWidth(),
                 colors = SliderDefaults.colors(
                     thumbColor = primaryColor,
                     activeTrackColor = primaryColor,
                     inactiveTrackColor = inactiveColor
-                ),
-                modifier = modifier.fillMaxWidth()
+                )
             )
         }
 
-        PlayerSliderStyle.WAVY -> {
-            val infiniteTransition = rememberInfiniteTransition(label = "WavePhase")
-            val phase by infiniteTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = (2f * PI).toFloat(),
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "WavePhaseValue"
-            )
 
-            val currentPhase = if (isPlaying) phase else 0f
+        PlayerSliderStyle.WAVY -> {
+            val currentPhase = if (isPlaying) {
+                val infiniteTransition = rememberInfiniteTransition(label = "WavePhase")
+                val phase by infiniteTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = (2f * PI).toFloat(),
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 1200, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "WavePhaseValue"
+                )
+                phase
+            } else {
+                0f
+            }
 
             Canvas(
                 modifier = modifier

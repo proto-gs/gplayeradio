@@ -1,7 +1,5 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">gplayeraudio</string>
-
-    <!-- Tabs & General -->
     <string name="tab_library">Library</string>
     <string name="tab_playlists">Playlists</string>
     <string name="tab_settings">Settings</string>
@@ -13,13 +11,9 @@
     <string name="delete">Delete</string>
     <string name="edit">Edit</string>
     <string name="saved">Saved</string>
-
-    <!-- Permissions -->
     <string name="permission_required">The app needs access to audio files</string>
     <string name="grant_permission">Grant permission</string>
     <string name="grant_access">Grant access</string>
-
-    <!-- Library -->
     <string name="change_view">Change view</string>
     <string name="no_music_found">No music found on device</string>
     <string name="unknown_track">Unknown track</string>
@@ -36,18 +30,14 @@
     <string name="search_tracks">Search tracks</string>
     <string name="search_hint">Title or artist…</string>
     <string name="clear_search">Clear</string>
-
-    <!-- Active track click actions -->
     <string name="active_track_click_title">When tapping active track</string>
     <string name="action_pause_resume">Pause / Resume</string>
     <string name="action_open_player">Open player</string>
     <string name="action_restart">Replay from start</string>
     <string name="action_do_nothing">Do nothing</string>
-
-    <!-- Player & Mini-player -->
     <string name="playback_speed">Playback speed</string>
     <string name="speed_normal">1.0x (Normal)</string>
-    <string name="selected">Selected</string>
+    <string name="selected" tools:ignore="PrivateResource">Selected</string>
     <string name="play_pause">Pause / Play</string>
     <string name="play">Play</string>
     <string name="listen">Play</string>
@@ -61,8 +51,6 @@
     <string name="playback_queue_count">Playback queue (%1$d)</string>
     <string name="lyrics">Lyrics</string>
     <string name="lyrics_not_found">Lyrics not found</string>
-
-    <!-- Track editor -->
     <string name="edit_track_title">Edit track</string>
     <string name="change_cover">Change cover</string>
     <string name="track_title_label">Track title</string>
@@ -76,8 +64,6 @@
     <string name="error_write_file">No write access to file</string>
     <string name="error_file_denied">System denied file modification</string>
     <string name="error_file_format">File format error</string>
-
-    <!-- Playlists -->
     <string name="new_playlist">New playlist</string>
     <string name="create_playlist">Create playlist</string>
     <string name="playlist_name_hint">Playlist name</string>
@@ -107,15 +93,12 @@
     <string name="tracks_count_one">%1$d track</string>
     <string name="tracks_count_few">%1$d tracks</string>
     <string name="tracks_count_many">%1$d tracks</string>
-
-    <!-- Settings: headers & items -->
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_library_appearance">Library</string>
     <string name="settings_mini_player_appearance">Mini-player</string>
     <string name="settings_player_appearance">Player</string>
     <string name="settings_navigation_appearance">Navigation</string>
-    <string name="settings_section_sound">Sound</string>
     <string name="settings_equalizer">Equalizer</string>
     <string name="equalizer_on">Enabled</string>
     <string name="equalizer_off">Disabled</string>
@@ -123,13 +106,9 @@
     <string name="settings_language">Language</string>
     <string name="lang_russian">Russian</string>
     <string name="lang_english">English</string>
-
-    <!-- Themes -->
     <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-
-    <!-- Navigation settings -->
     <string name="hide_nav_on_scroll">Hide navigation on scroll</string>
     <string name="hide_nav_on_scroll_subtitle">Hide navigation bar when scrolling</string>
     <string name="show_nav_labels">Navigation labels</string>
@@ -139,8 +118,6 @@
     <string name="nav_search_button">Search button next to bar</string>
     <string name="nav_search_button_subtitle">Separate search circle on the right (removes search from library header)</string>
     <string name="nav_size">Navigation size</string>
-
-    <!-- Library settings -->
     <string name="hide_player_on_scroll">Hide player on scroll</string>
     <string name="hide_player_subtitle">When mini-player is enabled</string>
     <string name="show_track_covers">Show track covers</string>
@@ -151,8 +128,6 @@
     <string name="auto_refresh_library_subtitle">Automatically add new tracks without restarting</string>
     <string name="show_search_button">Search button</string>
     <string name="show_search_button_subtitle">Show search icon in the library top bar</string>
-
-    <!-- Mini-player settings -->
     <string name="mini_progress">Progress bar</string>
     <string name="mini_progress_subtitle">Thin progress line at the bottom</string>
     <string name="mini_marquee">Marquee text</string>
@@ -166,8 +141,6 @@
     <string name="preview_track_1_artist">Artist #1</string>
     <string name="preview_track_2_title">Second test track (swipe or tap next)</string>
     <string name="preview_track_2_artist">Artist #2</string>
-
-    <!-- Player settings -->
     <string name="rotate_cover">Rotate cover art</string>
     <string name="rotate_cover_subtitle">Smoothly spin cover art during playback</string>
     <string name="show_lyrics_button">Lyrics button</string>
@@ -187,8 +160,6 @@
     <string name="slider_classic_subtitle">Standard slider with round thumb</string>
     <string name="slider_minimal_title">Minimal</string>
     <string name="slider_minimal_subtitle">Thin line with a neat dot</string>
-
-    <!-- Cover shapes -->
     <string name="shape_rounded">Rounded</string>
     <string name="shape_circle">Circle</string>
     <string name="shape_squircle">Squircle</string>
@@ -204,8 +175,6 @@
     <string name="shape_heart">Heart</string>
     <string name="shape_arch">Arch</string>
     <string name="shape_pentagon">Pentagon</string>
-
-    <!-- Equalizer -->
     <string name="reset">Reset</string>
     <string name="equalizer_enabled_title">Equalizer enabled</string>
     <string name="equalizer_disabled_title">Equalizer disabled</string>
@@ -223,8 +192,6 @@
     <string name="preset_jazz">Jazz</string>
     <string name="preset_pop">Pop</string>
     <string name="preset_rock">Rock</string>
-
-    <!-- About Section & Screen -->
     <string name="settings_section_about">About</string>
     <string name="settings_about">About app</string>
     <string name="about_version">Version %1$s</string>
@@ -241,17 +208,15 @@
     <string name="license_media3_subtitle">Audio playback engine &amp; media sessions • Apache License 2.0</string>
     <string name="license_coil_subtitle">Image loading &amp; album art caching • Apache License 2.0</string>
     <string name="license_androidx_subtitle">Core Android extensions &amp; lifecycle • Apache License 2.0</string>
-
-    <!-- Support Screen -->
     <string name="support_thanks_title">Thank you for using gplayeraudio</string>
     <string name="support_thanks_description">This player is built in my free time and stays completely free with no ads. Your support helps release updates more often and keep the project growing.</string>
     <string name="support_roadmap_header">Here is what’s planned next:</string>
-    <string name="support_roadmap_1_title">Themes &amp; Material You</string>
-    <string name="support_roadmap_1_desc">More accent themes inspired by Material You style will be added</string>
-    <string name="support_roadmap_2_title">Settings improvements and grouping</string>
-    <string name="support_roadmap_2_desc">More settings will be added, neatly grouped and organized</string>
-    <string name="support_roadmap_3_title">Different navigation styles</string>
-    <string name="support_roadmap_3_desc">You will be able to choose from different navigation bar layouts</string>
+    <string name="support_roadmap_1_title">Player theme</string>
+    <string name="support_roadmap_1_desc">An option will be added in settings to apply a Material You color palette from the track cover</string>
+    <string name="support_roadmap_2_title">Track editor update</string>
+    <string name="support_roadmap_2_desc">More fields and options will be added for editing songs</string>
+    <string name="support_roadmap_3_title">Library categories</string>
+    <string name="support_roadmap_3_desc">You will be able to browse and navigate by categories in the library</string>
     <string name="support_section_russia">For Russia (Russian cards &amp; SBP)</string>
     <string name="support_cloudtips_title">Support via CloudTips</string>
     <string name="support_cloudtips_subtitle">Support the app via CloudTips and suggest an idea</string>
@@ -262,20 +227,101 @@
     <string name="support_ltc_subtitle">Tap to copy the LTC wallet address</string>
     <string name="support_sol_subtitle">Tap to copy the Solana wallet address</string>
     <string name="support_wallet_copied">%1$s address copied</string>
-
     <string name="settings_playlists_appearance">Playlist</string>
     <string name="add_playlist_in_header_title">Create button in header</string>
     <string name="add_playlist_in_header_subtitle">Replaces the bottom bar button with a plus icon in the header</string>
-
     <string name="hide_auto_playlists_title">Hide auto-playlists</string>
     <string name="hide_auto_playlists_subtitle">Hides Favorites, Recently Added, and Most Played</string>
-
+    <string name="support_ozon_title">Support via Ozon Bank</string>
+    <string name="support_ozon_subtitle">Support the app via Ozon Bank no specific ideas</string>
     <string name="about_section_extra">Additional</string>
     <string name="about_website_title">App Website</string>
     <string name="about_website_subtitle">Official website on APK.COM</string>
-
     <string name="license_jaudiotagger_subtitle">Audio metadata &amp; cover art tagging • LGPL 2.1</string>
     <string name="support_ton_subtitle">Tap to copy the TON wallet address</string>
     <string name="support_usdt_trc20_subtitle">Tap to copy the TRON network wallet address</string>
-
+    <string name="settings_app_icon">App icon</string>
+    <string name="app_icon_dark">Dark</string>
+    <string name="app_icon_light">Light</string>
+    <string name="app_icon_hint">The launcher may take a few seconds to update the icon on the home screen.</string>
+    <string name="nav_style_title">Navigation style</string>
+    <string name="nav_style_capsule">Capsule</string>
+    <string name="nav_style_bottom_bar">Bottom bar</string>
+    <string name="nav_style_drawer">Navigation drawer</string>
+    <string name="menu">Menu</string>
+    <string name="accent_color_title">Accent color</string>
+    <string name="dynamic_colors_title">Dynamic colors (Material You)</string>
+    <string name="dynamic_colors_subtitle">Adapt colors to device wallpaper</string>
+    <string name="accent_monochrome">Monochrome</string>
+    <string name="accent_ocean">Ocean</string>
+    <string name="accent_emerald">Emerald</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_coral">Coral</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_mint">Mint</string>
+    <string name="accent_sakura">Sakura</string>
+    <string name="accent_indigo">Indigo</string>
+    <string name="accent_olive">Olive</string>
+    <string name="accent_terracotta">Terracotta</string>
+    <string name="accent_slate">Slate</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_off">Turn off timer</string>
+    <string name="sleep_timer_minutes">%d min</string>
+    <string name="sleep_timer_started">Sleep timer set for %d min</string>
+    <string name="sleep_timer_canceled">Sleep timer turned off</string>
+    <string name="more_options">More</string>
+    <string name="add_to_favorites">Add to favorites</string>
+    <string name="remove_from_favorites">Remove from favorites</string>
+    <string name="reset_local_override">Reset in-player changes</string>
+    <string name="library_shaped_placeholders">Shaped cover placeholders</string>
+    <string name="library_shaped_placeholders_subtitle">Show various shapes (heart, clover, squircle, etc.) instead of a music note</string>
+    <string name="settings_section_files">Files</string>
+    <string name="settings_files_library">Library</string>
+    <string name="min_duration_filter_title">Short audio filter</string>
+    <string name="min_duration_filter_subtitle">Hide short sound effects and voice notes</string>
+    <string name="duration_filter_off">Off</string>
+    <string name="duration_filter_15s">Shorter than 15 sec</string>
+    <string name="duration_filter_30s">Shorter than 30 sec</string>
+    <string name="duration_filter_60s">Shorter than 60 sec</string>
+    <string name="music_folders_title">Music folders</string>
+    <string name="folder_mode_all">All device folders</string>
+    <string name="folder_mode_whitelist">Whitelist (selected only)</string>
+    <string name="folder_mode_blacklist">Blacklist (exclude selected)</string>
+    <string name="select_folders_count">Selected folders: %1$d</string>
+    <string name="no_folders_found">No folders with audio files found</string>
+    <string name="settings_section_sound">Sound &amp; Playback</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_subtitle">Shade buttons, lock screen artwork and pause behavior</string>
+    <string name="notif_system_permission_title">System permission</string>
+    <string name="notif_permission_allowed">Allowed</string>
+    <string name="notif_permission_denied">Disabled</string>
+    <string name="notif_action_button_title">Extra button in notification</string>
+    <string name="notif_action_repeat">Repeat track</string>
+    <string name="notif_action_shuffle">Shuffle</string>
+    <string name="notif_action_close">Close player</string>
+    <string name="notif_show_artwork_title">Lock screen &amp; shade artwork</string>
+    <string name="notif_show_artwork_subtitle">Show track cover art in the system media player</string>
+    <string name="notif_hide_on_pause_title">Hide when paused</string>
+    <string name="notif_hide_on_pause_subtitle">Remove notification from the shade when playback is paused</string>
+    <string name="notif_btn_repeat_title">Repeat button in shade</string>
+    <string name="notif_btn_repeat_subtitle">Toggle track repeat mode from the notification</string>
+    <string name="notif_btn_shuffle_title">Shuffle button in shade</string>
+    <string name="notif_btn_shuffle_subtitle">Toggle shuffle playback from the notification</string>
+    <string name="notif_btn_close_title">Close player button</string>
+    <string name="notif_btn_close_subtitle">Stop playback and dismiss player from the shade</string>
+    <string name="playlist_shaped_placeholders">Shaped cover placeholders</string>
+    <string name="playlist_shaped_placeholders_subtitle">Show various shapes instead of a music note for playlists without a cover</string>
+    <string name="support_section_idea">Suggest an idea</string>
+    <string name="support_write_email_title">Write an email</string>
+    <string name="support_write_email_subtitle">Opens a supported email client on your device to send a message to the developer</string>
+    <string name="support_email_subject">Idea for gplayeraudio</string>
+    <string name="error_no_email_app">No email app found</string>
+    <string name="settings_headset_bluetooth">Headset and Bluetooth</string>
+    <string name="headset_pause_on_disconnect_title">Pause on disconnect</string>
+    <string name="headset_pause_on_disconnect_subtitle">Pause playback when headphones or a Bluetooth device are disconnected</string>
+    <string name="headset_resume_on_connect_title">Auto-play on connect</string>
+    <string name="headset_resume_on_connect_subtitle">Automatically resume playback when a headset is connected</string>
+    <string name="discard_changes_message">You have unsaved changes. Discard them and exit?</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
 </resources>

@@ -1,9 +1,9 @@
 package sound.gplayeraudio.data
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.JsonReader
+import android.util.JsonWriter
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,9 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
@@ -46,6 +43,7 @@ object PlaylistsRepository {
     private val _state = MutableStateFlow(PlaylistsUiState())
     val state: StateFlow<PlaylistsUiState> = _state.asStateFlow()
 
+    @Synchronized
     fun init(context: Context) {
         if (appContext == null) {
             appContext = context.applicationContext
@@ -85,9 +83,6 @@ object PlaylistsRepository {
         saveToDiskAsync()
     }
 
-    fun isFavorite(trackId: Long): Boolean {
-        return _state.value.favoriteTrackIds.contains(trackId)
-    }
 
     fun createPlaylist(name: String, initialTrackId: Long? = null): UserPlaylist? {
         val trimmed = name.trim()
@@ -121,18 +116,6 @@ object PlaylistsRepository {
         saveToDiskAsync()
     }
 
-    fun renamePlaylist(playlistId: Long, newName: String) {
-        val trimmed = newName.trim()
-        if (trimmed.isEmpty()) return
-        _state.update { current ->
-            current.copy(
-                playlists = current.playlists.map {
-                    if (it.id == playlistId) it.copy(name = trimmed) else it
-                }
-            )
-        }
-        saveToDiskAsync()
-    }
 
     fun updatePlaylist(
         context: Context,
@@ -144,27 +127,9 @@ object PlaylistsRepository {
     ) {
         val trimmedName = newName.trim()
         if (trimmedName.isEmpty()) return
+        if (_state.value.playlists.none { it.id == playlistId }) return
 
         val appCtx = context.applicationContext
-        val existing = _state.value.playlists.find { it.id == playlistId } ?: return
-
-        val finalCoverPath = if (selectedCoverUri != null) {
-            val coversDir = File(appCtx.filesDir, PLAYLIST_COVERS_DIR).apply { mkdirs() }
-            val destFile = File(coversDir, "pl_cover_${playlistId}_${System.currentTimeMillis()}.jpg")
-            if (saveCompressedPlaylistCover(appCtx, selectedCoverUri, destFile)) {
-                existing.customCoverPath?.let { oldPath ->
-                    try {
-                        File(oldPath).delete()
-                    } catch (_: Exception) {
-                    }
-                }
-                destFile.absolutePath
-            } else {
-                existing.customCoverPath
-            }
-        } else {
-            existing.customCoverPath
-        }
 
         _state.update { current ->
             current.copy(
@@ -173,8 +138,7 @@ object PlaylistsRepository {
                         pl.copy(
                             name = trimmedName,
                             description = newDescription.trim(),
-                            trackIds = newTrackIds,
-                            customCoverPath = finalCoverPath
+                            trackIds = newTrackIds
                         )
                     } else {
                         pl
@@ -183,6 +147,48 @@ object PlaylistsRepository {
             )
         }
         saveToDiskAsync()
+
+        if (selectedCoverUri != null) {
+            ioScope.launch {
+                val coversDir = File(appCtx.filesDir, PLAYLIST_COVERS_DIR).apply { mkdirs() }
+                val destFile = File(coversDir, "pl_cover_${playlistId}_${System.currentTimeMillis()}.jpg")
+
+                if (compressImageToFile(appCtx, selectedCoverUri, destFile)) {
+                    var oldCoverToDelete: String? = null
+                    var playlistStillExists = false
+
+                    _state.update { current ->
+                        current.copy(
+                            playlists = current.playlists.map { pl ->
+                                if (pl.id == playlistId) {
+                                    playlistStillExists = true
+                                    oldCoverToDelete = pl.customCoverPath
+                                    pl.copy(customCoverPath = destFile.absolutePath)
+                                } else {
+                                    pl
+                                }
+                            }
+                        )
+                    }
+
+                    if (playlistStillExists) {
+                        oldCoverToDelete?.let { oldPath ->
+                            if (oldPath != destFile.absolutePath) {
+                                try {
+                                    File(oldPath).delete()
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
+                        saveToDiskAsync()
+                    } else {
+                        destFile.delete()
+                    }
+                } else {
+                    destFile.delete()
+                }
+            }
+        }
     }
 
     fun toggleTrackInPlaylist(playlistId: Long, trackId: Long) {
@@ -205,68 +211,6 @@ object PlaylistsRepository {
         saveToDiskAsync()
     }
 
-    fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
-        _state.update { current ->
-            current.copy(
-                playlists = current.playlists.map { playlist ->
-                    if (playlist.id == playlistId) {
-                        playlist.copy(trackIds = playlist.trackIds.filterNot { it == trackId })
-                    } else {
-                        playlist
-                    }
-                }
-            )
-        }
-        saveToDiskAsync()
-    }
-
-    private fun saveCompressedPlaylistCover(context: Context, sourceUri: Uri, destFile: File): Boolean {
-        return try {
-            val maxSide = 800
-            val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(sourceUri)?.use {
-                BitmapFactory.decodeStream(it, null, boundsOptions)
-            }
-            if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0) return false
-
-            var sampleSize = 1
-            while (boundsOptions.outWidth / sampleSize > maxSide * 2 ||
-                boundsOptions.outHeight / sampleSize > maxSide * 2
-            ) {
-                sampleSize *= 2
-            }
-
-            val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val bitmap = context.contentResolver.openInputStream(sourceUri)?.use {
-                BitmapFactory.decodeStream(it, null, decodeOptions)
-            } ?: return false
-
-            val scale = minOf(maxSide.toFloat() / bitmap.width, maxSide.toFloat() / bitmap.height, 1f)
-            val scaled = if (scale < 1f) {
-                Bitmap.createScaledBitmap(
-                    bitmap,
-                    (bitmap.width * scale).toInt().coerceAtLeast(1),
-                    (bitmap.height * scale).toInt().coerceAtLeast(1),
-                    true
-                )
-            } else {
-                bitmap
-            }
-
-            try {
-                val stream = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, 88, stream)
-                destFile.writeBytes(stream.toByteArray())
-            } finally {
-                if (scaled !== bitmap) scaled.recycle()
-                bitmap.recycle()
-            }
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "Ошибка сохранения обложки плейлиста", e)
-            false
-        }
-    }
 
     private fun loadFromDisk() {
         val ctx = appContext ?: return
@@ -275,48 +219,90 @@ object PlaylistsRepository {
             if (!file.exists()) return
 
             try {
-                val root = JSONObject(file.readText())
-                val favArray = root.optJSONArray("favorites") ?: JSONArray()
                 val favSet = mutableSetOf<Long>()
-                for (i in 0 until favArray.length()) {
-                    val id = favArray.optLong(i, -1L)
-                    if (id != -1L) favSet.add(id)
-                }
-
-                val playlistsArray = root.optJSONArray("playlists") ?: JSONArray()
                 val playlistsList = mutableListOf<UserPlaylist>()
+                val countsMap = mutableMapOf<Long, Int>()
                 var maxId = 0L
-                for (i in 0 until playlistsArray.length()) {
-                    val obj = playlistsArray.optJSONObject(i) ?: continue
-                    val id = obj.optLong("id", 0L)
-                    if (id > maxId) maxId = id
-                    val name = obj.optString("name", "").takeIf { it.isNotBlank() } ?: continue
-                    val description = obj.optString("description", "")
-                    val coverPath = obj.optString("customCoverPath").takeIf { it.isNotEmpty() && File(it).exists() }
-                    val tracksArr = obj.optJSONArray("trackIds") ?: JSONArray()
-                    val trackIds = mutableListOf<Long>()
-                    for (j in 0 until tracksArr.length()) {
-                        val tid = tracksArr.optLong(j, -1L)
-                        if (tid != -1L) trackIds.add(tid)
+
+                file.bufferedReader().use { input ->
+                    JsonReader(input).use { reader ->
+                        reader.beginObject()
+                        while (reader.hasNext()) {
+                            when (reader.nextName()) {
+                                "favorites" -> {
+                                    reader.beginArray()
+                                    while (reader.hasNext()) {
+                                        val id = reader.nextLong()
+                                        if (id > 0L) favSet.add(id)
+                                    }
+                                    reader.endArray()
+                                }
+                                "playlists" -> {
+                                    reader.beginArray()
+                                    while (reader.hasNext()) {
+                                        var id = 0L
+                                        var name = ""
+                                        var description = ""
+                                        var coverPath: String? = null
+                                        val trackIds = mutableListOf<Long>()
+
+                                        reader.beginObject()
+                                        while (reader.hasNext()) {
+                                            when (reader.nextName()) {
+                                                "id" -> id = reader.nextLong()
+                                                "name" -> name = reader.nextString()
+                                                "description" -> description = reader.nextString()
+                                                "customCoverPath" -> {
+                                                    val path = reader.nextString()
+                                                    if (path.isNotEmpty() && File(path).exists()) {
+                                                        coverPath = path
+                                                    }
+                                                }
+                                                "trackIds" -> {
+                                                    reader.beginArray()
+                                                    while (reader.hasNext()) {
+                                                        val tid = reader.nextLong()
+                                                        if (tid > 0L) trackIds.add(tid)
+                                                    }
+                                                    reader.endArray()
+                                                }
+                                                else -> reader.skipValue()
+                                            }
+                                        }
+                                        reader.endObject()
+                                        if (id > maxId) maxId = id
+                                        if (name.isNotBlank()) {
+                                            playlistsList.add(
+                                                UserPlaylist(
+                                                    id = id,
+                                                    name = name,
+                                                    trackIds = trackIds,
+                                                    description = description,
+                                                    customCoverPath = coverPath
+                                                )
+                                            )
+                                        }
+                                    }
+                                    reader.endArray()
+                                }
+                                "playCounts" -> {
+                                    reader.beginObject()
+                                    while (reader.hasNext()) {
+                                        val id = reader.nextName().toLongOrNull()
+                                        val count = reader.nextInt()
+                                        if (id != null && count > 0) {
+                                            countsMap[id] = count
+                                        }
+                                    }
+                                    reader.endObject()
+                                }
+                                else -> reader.skipValue()
+                            }
+                        }
+                        reader.endObject()
                     }
-                    playlistsList.add(
-                        UserPlaylist(
-                            id = id,
-                            name = name,
-                            trackIds = trackIds,
-                            description = description,
-                            customCoverPath = coverPath
-                        )
-                    )
                 }
                 lastGeneratedId.set(maxId)
-                val playCountsObj = root.optJSONObject("playCounts") ?: JSONObject()
-                val countsMap = mutableMapOf<Long, Int>()
-                playCountsObj.keys().forEach { key ->
-                    val id = key.toLongOrNull() ?: return@forEach
-                    val count = playCountsObj.optInt(key, 0)
-                    if (count > 0) countsMap[id] = count
-                }
                 _state.value = PlaylistsUiState(
                     favoriteTrackIds = favSet,
                     playlists = playlistsList,
@@ -333,36 +319,38 @@ object PlaylistsRepository {
         ioScope.launch {
             synchronized(fileLock) {
                 try {
-                    val root = JSONObject()
-                    val favArray = JSONArray()
-                    snapshot.favoriteTrackIds.forEach { favArray.put(it) }
-                    root.put("favorites", favArray)
-                    val playlistsArray = JSONArray()
-                    snapshot.playlists.forEach { pl ->
-                        val obj = JSONObject().apply {
-                            put("id", pl.id)
-                            put("name", pl.name)
-                            put("description", pl.description)
-                            put("customCoverPath", pl.customCoverPath ?: "")
-                            val idsArr = JSONArray()
-                            pl.trackIds.forEach { idsArr.put(it) }
-                            put("trackIds", idsArr)
-                        }
-                        playlistsArray.put(obj)
-                    }
-                    root.put("playlists", playlistsArray)
-                    val playCountsObj = JSONObject()
-                    snapshot.playCounts.forEach { (id, count) ->
-                        if (count > 0) playCountsObj.put(id.toString(), count)
-                    }
-                    root.put("playCounts", playCountsObj)
                     val targetFile = File(ctx.filesDir, PLAYLISTS_FILE)
                     val tempFile = File(ctx.filesDir, "$PLAYLISTS_FILE.tmp")
-                    tempFile.writeText(root.toString())
-                    if (!tempFile.renameTo(targetFile)) {
-                        targetFile.writeText(root.toString())
-                        tempFile.delete()
+                    tempFile.bufferedWriter().use { out ->
+                        JsonWriter(out).use { writer ->
+                            writer.beginObject()
+                            writer.name("favorites").beginArray()
+                            snapshot.favoriteTrackIds.forEach { writer.value(it) }
+                            writer.endArray()
+                            writer.name("playlists").beginArray()
+                            snapshot.playlists.forEach { pl ->
+                                writer.beginObject()
+                                writer.name("id").value(pl.id)
+                                writer.name("name").value(pl.name)
+                                writer.name("description").value(pl.description)
+                                writer.name("customCoverPath").value(pl.customCoverPath ?: "")
+                                writer.name("trackIds").beginArray()
+                                pl.trackIds.forEach { writer.value(it) }
+                                writer.endArray()
+                                writer.endObject()
+                            }
+                            writer.endArray()
+                            writer.name("playCounts").beginObject()
+                            snapshot.playCounts.forEach { [id, count] ->
+                                if (count > 0) {
+                                    writer.name(id.toString()).value(count)
+                                }
+                            }
+                            writer.endObject()
+                            writer.endObject()
+                        }
                     }
+                    atomicReplaceFile(tempFile, targetFile)
                 } catch (e: Exception) {
                     Log.e(TAG, "Ошибка сохранения playlists_data.json", e)
                 }

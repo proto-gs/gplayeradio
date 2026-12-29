@@ -3,14 +3,16 @@ package sound.gplayeraudio.ui.screens.settings
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
+import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,8 +46,8 @@ fun MiniPlayerAppearanceScreen(
         onBack()
     }
 
-    var previewIndex by remember { mutableIntStateOf(0) }
-    var previewPlaying by remember { mutableStateOf(true) }
+    var previewIndex by rememberSaveable { mutableIntStateOf(0) }
+    var previewPlaying by rememberSaveable { mutableStateOf(true) }
 
     val track1Title = appString(R.string.preview_track_1_title)
     val track1Artist = appString(R.string.preview_track_1_artist)
@@ -73,7 +75,7 @@ fun MiniPlayerAppearanceScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = appString(R.string.back),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
@@ -89,8 +91,11 @@ fun MiniPlayerAppearanceScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
+                .padding(top = paddingValues.calculateTopPadding()),
+            contentPadding = PaddingValues(
+                top = 8.dp,
+                bottom = 32.dp + paddingValues.calculateBottomPadding()
+            ),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             item {
@@ -104,7 +109,7 @@ fun MiniPlayerAppearanceScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     MiniPlayerBar(
-                        track = sampleTracks[previewIndex],
+                        track = sampleTracks[previewIndex % sampleTracks.size],
                         isPlaying = previewPlaying,
                         progress = 0.65f,
                         showProgress = showProgress,
@@ -123,7 +128,7 @@ fun MiniPlayerAppearanceScreen(
             }
 
             item {
-                MiniPlayerSwitchRow(
+                SettingsSwitchRow(
                     title = appString(R.string.hide_player_on_scroll),
                     subtitle = appString(R.string.hide_player_subtitle),
                     checked = hidePlayerOnScroll,
@@ -132,7 +137,7 @@ fun MiniPlayerAppearanceScreen(
             }
 
             item {
-                MiniPlayerSwitchRow(
+                SettingsSwitchRow(
                     title = appString(R.string.mini_progress),
                     subtitle = appString(R.string.mini_progress_subtitle),
                     checked = showProgress,
@@ -141,7 +146,7 @@ fun MiniPlayerAppearanceScreen(
             }
 
             item {
-                MiniPlayerSwitchRow(
+                SettingsSwitchRow(
                     title = appString(R.string.mini_marquee),
                     subtitle = appString(R.string.mini_marquee_subtitle),
                     checked = useMarquee,
@@ -150,7 +155,7 @@ fun MiniPlayerAppearanceScreen(
             }
 
             item {
-                MiniPlayerSwitchRow(
+                SettingsSwitchRow(
                     title = appString(R.string.mini_track_anim),
                     subtitle = appString(R.string.mini_track_anim_subtitle),
                     checked = animateTrackChange,
@@ -159,7 +164,7 @@ fun MiniPlayerAppearanceScreen(
             }
 
             item {
-                MiniPlayerSwitchRow(
+                SettingsSwitchRow(
                     title = appString(R.string.mini_skip_buttons),
                     subtitle = appString(R.string.mini_skip_buttons_subtitle),
                     checked = showSkipButtons,
@@ -194,12 +199,14 @@ fun MiniPlayerAppearanceScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Slider(
-                        value = scale,
+                        state = rememberSliderState(
+                            value = scale,
+                            trackRange = 0.75f..1.15f
+                        ),
                         onValueChange = { rawValue ->
                             val stepped = (rawValue * 20).roundToInt() / 20f
                             onScaleChanged(stepped)
                         },
-                        valueRange = 0.75f..1.15f,
                         colors = SliderDefaults.colors(
                             thumbColor = MaterialTheme.colorScheme.primary,
                             activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -209,46 +216,5 @@ fun MiniPlayerAppearanceScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MiniPlayerSwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(
-                text = title,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 16.sp
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp
-            )
-        }
-
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-        )
     }
 }

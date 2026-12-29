@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,11 +17,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import sound.gplayeraudio.R
 import sound.gplayeraudio.model.ActiveTrackClickAction
-import sound.gplayeraudio.model.AppLanguage
 import sound.gplayeraudio.ui.theme.appString
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.draw.rotate
+import sound.gplayeraudio.ui.theme.getLocalizedTitle
+
 @ExperimentalMaterial3Api
 @Composable
 fun LibraryAppearanceScreen(
@@ -36,7 +37,8 @@ fun LibraryAppearanceScreen(
     onAutoRefreshLibraryChanged: (Boolean) -> Unit,
     activeTrackClickAction: ActiveTrackClickAction,
     onActiveTrackClickActionChanged: (ActiveTrackClickAction) -> Unit,
-    appLanguage: AppLanguage,
+    useShapedPlaceholders: Boolean = false,
+    onUseShapedPlaceholdersChanged: (Boolean) -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(enabled = true) {
@@ -59,7 +61,7 @@ fun LibraryAppearanceScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = appString(R.string.back),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
@@ -75,11 +77,15 @@ fun LibraryAppearanceScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(top = paddingValues.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp, bottom = 32.dp),
+                .padding(
+                    top = 8.dp,
+                    bottom = 32.dp + paddingValues.calculateBottomPadding()
+                ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -112,6 +118,41 @@ fun LibraryAppearanceScreen(
                     )
                 )
             }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onUseShapedPlaceholdersChanged(!useShapedPlaceholders) }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text(
+                        text = appString(R.string.library_shaped_placeholders),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = appString(R.string.library_shaped_placeholders_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Switch(
+                    checked = useShapedPlaceholders,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
+            }
+
+
+
 
             Row(
                 modifier = Modifier

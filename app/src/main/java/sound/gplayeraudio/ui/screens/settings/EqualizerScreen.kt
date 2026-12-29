@@ -7,8 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
 @ExperimentalMaterial3Api
 @Composable
 fun EqualizerScreen(
-    appLanguage: AppLanguage,
+    @Suppress("UNUSED_PARAMETER") appLanguage: AppLanguage = AppLanguage.RUSSIAN,
     onBack: () -> Unit
 ) {
     BackHandler(enabled = true) {
@@ -105,13 +105,12 @@ fun EqualizerScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(top = paddingValues.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 32.dp),
+                .padding(bottom = 32.dp + paddingValues.calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             val toggleBg = if (eqState.isEnabled) {
@@ -251,7 +250,7 @@ fun EqualizerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     eqState.bandLevels.forEachIndexed { index, levelMb ->
-                        val freqHz = eqState.centerFreqsHz.getOrElse(index) { 0 }
+                        val freqHz = eqState.centerFreesHz.getOrElse(index) { 0 }
                         EqualizerBandColumn(
                             freqLabel = formatFrequency(freqHz),
                             levelMb = levelMb,
@@ -294,6 +293,8 @@ private fun EqualizerCurvePreview(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     val gridColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    val curvePath = remember { Path() }
+    val fillPath = remember { Path() }
     val animatedNormalizedLevels = bandLevels.map { level ->
         val rawNorm = if (maxLevel > minLevel) {
             ((level - minLevel).toFloat() / (maxLevel - minLevel)).coerceIn(0f, 1f)
@@ -327,21 +328,19 @@ private fun EqualizerCurvePreview(
             val y = paddingVertical + usableHeight * (1f - norm)
             Offset(x, y)
         }
-        val curvePath = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            for (i in 0 until points.size - 1) {
-                val p0 = points[i]
-                val p1 = points[i + 1]
-                val midX = (p0.x + p1.x) / 2f
-                cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
-            }
+        curvePath.reset()
+        curvePath.moveTo(points.first().x, points.first().y)
+        for (i in 0 until points.size - 1) {
+            val p0 = points[i]
+            val p1 = points[i + 1]
+            val midX = (p0.x + p1.x) / 2f
+            curvePath.cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
         }
-        val fillPath = Path().apply {
-            addPath(curvePath)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
-        }
+        fillPath.reset()
+        fillPath.addPath(curvePath)
+        fillPath.lineTo(w, h)
+        fillPath.lineTo(0f, h)
+        fillPath.close()
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
@@ -414,35 +413,28 @@ private fun EqualizerBandColumn(
                 .background(trackBg)
                 .then(
                     if (enabled) {
-                        Modifier
-                            .pointerInput(minLevelMb, maxLevelMb) {
-                                detectTapGestures { offset ->
+                        Modifier.pointerInput(minLevelMb, maxLevelMb) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                down.consume()
+                                if (size.height > 0) {
+                                    val ratio = (1f - (down.position.y / size.height)).coerceIn(0f, 1f)
+                                    val newMb = (minLevelMb + ratio * (maxLevelMb - minLevelMb)).roundToInt()
+                                    currentOnLevelChanged(newMb)
+                                }
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    change.consume()
                                     if (size.height > 0) {
-                                        val ratio = (1f - (offset.y / size.height)).coerceIn(0f, 1f)
+                                        val ratio = (1f - (change.position.y / size.height)).coerceIn(0f, 1f)
                                         val newMb = (minLevelMb + ratio * (maxLevelMb - minLevelMb)).roundToInt()
                                         currentOnLevelChanged(newMb)
                                     }
                                 }
                             }
-                            .pointerInput(minLevelMb, maxLevelMb) {
-                                detectVerticalDragGestures(
-                                    onDragStart = { offset ->
-                                        if (size.height > 0) {
-                                            val ratio = (1f - (offset.y / size.height)).coerceIn(0f, 1f)
-                                            val newMb = (minLevelMb + ratio * (maxLevelMb - minLevelMb)).roundToInt()
-                                            currentOnLevelChanged(newMb)
-                                        }
-                                    },
-                                    onVerticalDrag = { change, _ ->
-                                        change.consume()
-                                        if (size.height > 0) {
-                                            val ratio = (1f - (change.position.y / size.height)).coerceIn(0f, 1f)
-                                            val newMb = (minLevelMb + ratio * (maxLevelMb - minLevelMb)).roundToInt()
-                                            currentOnLevelChanged(newMb)
-                                        }
-                                    }
-                                )
-                            }
+                        }
                     } else {
                         Modifier
                     }

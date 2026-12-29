@@ -1,5 +1,6 @@
 package sound.gplayeraudio.ui.components
 
+import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -58,10 +59,10 @@ fun MiniPlayerBar(
     onDismiss: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    modifier: Modifier = Modifier
+    @SuppressLint("ModifierParameter") modifier: Modifier = Modifier
 ) {
-    var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var dragOffsetX by remember(enableGestures) { mutableFloatStateOf(0f) }
+    var dragOffsetY by remember(enableGestures) { mutableFloatStateOf(0f) }
 
     val animatedOffsetX by animateFloatAsState(
         targetValue = dragOffsetX,
@@ -86,7 +87,7 @@ fun MiniPlayerBar(
                     y = (animatedOffsetY * 0.35f).roundToInt()
                 )
             }
-            .pointerInput(Unit) {
+            .pointerInput(true) {
                 detectDragGestures(
                     onDragStart = {
                         dragOffsetX = 0f
@@ -94,7 +95,9 @@ fun MiniPlayerBar(
                     },
                     onDragEnd = {
                         val threshold = 60f
-                        if (abs(dragOffsetX) > abs(dragOffsetY)) {
+                        if (abs(dragOffsetX) < 35f && abs(dragOffsetY) < 35f) {
+                            currentOnClick()
+                        } else if (abs(dragOffsetX) > abs(dragOffsetY)) {
                             if (dragOffsetX < -threshold) {
                                 currentOnNext()
                             } else if (dragOffsetX > threshold) {

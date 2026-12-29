@@ -14,14 +14,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,11 +38,11 @@ import androidx.compose.ui.unit.sp
 import sound.gplayeraudio.R
 import sound.gplayeraudio.model.AudioTrack
 import sound.gplayeraudio.model.TrackSortOrder
+import sound.gplayeraudio.ui.components.DrawerMenuIconButton
 import sound.gplayeraudio.ui.components.TrackCoverImage
 import sound.gplayeraudio.ui.theme.appString
 import sound.gplayeraudio.util.formatTime
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaLibraryScreen(
     tracks: List<AudioTrack>,
@@ -64,7 +64,9 @@ fun MediaLibraryScreen(
     onSortOrderChanged: (TrackSortOrder) -> Unit = {},
     onViewTypeChanged: (Boolean) -> Unit,
     onTrackSelected: (AudioTrack) -> Unit,
-    onRequestPermissionAgain: () -> Unit
+    onRequestPermissionAgain: () -> Unit,
+    useShapedPlaceholders: Boolean = false,
+    onOpenDrawer: (() -> Unit)? = null
 ) {
     var isSortMenuExpanded by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -100,6 +102,8 @@ fun MediaLibraryScreen(
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
+                    } else if (onOpenDrawer != null) {
+                        DrawerMenuIconButton(onClick = onOpenDrawer)
                     }
                 },
                 title = {
@@ -229,7 +233,7 @@ fun MediaLibraryScreen(
                         }
                         IconButton(onClick = { onViewTypeChanged(!isGridView) }) {
                             Icon(
-                                imageVector = if (isGridView) Icons.Default.List else Icons.Default.GridView,
+                                imageVector = if (isGridView) Icons.AutoMirrored.Filled.List else Icons.Default.GridView,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
@@ -243,6 +247,7 @@ fun MediaLibraryScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
+        val bottomSystemInset = paddingValues.calculateBottomPadding()
         if (!hasPermission) {
             Column(
                 modifier = Modifier
@@ -281,8 +286,13 @@ fun MediaLibraryScreen(
                     state = gridState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
+                        .padding(top = paddingValues.calculateTopPadding()),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 175.dp + bottomSystemInset
+                    ),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -291,6 +301,7 @@ fun MediaLibraryScreen(
                             track = track,
                             isCurrent = activeTrack?.id == track.id,
                             showCover = showTrackCovers,
+                            useShapedPlaceholders = useShapedPlaceholders,
                             onClick = { onTrackSelected(track) }
                         )
                     }
@@ -300,8 +311,13 @@ fun MediaLibraryScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp),
+                        .padding(top = paddingValues.calculateTopPadding()),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 175.dp + bottomSystemInset
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(tracks, key = { it.id }) { track ->
@@ -309,6 +325,7 @@ fun MediaLibraryScreen(
                             track = track,
                             isCurrent = activeTrack?.id == track.id,
                             showCover = showTrackCovers,
+                            useShapedPlaceholders = useShapedPlaceholders,
                             onClick = { onTrackSelected(track) }
                         )
                     }
@@ -320,10 +337,12 @@ fun MediaLibraryScreen(
 @Composable
 fun TrackListItem(
     track: AudioTrack,
-    onClick: () -> Unit,
-    isCurrent: Boolean = false,
-    showCover: Boolean = true
-) {
+    isCurrent: Boolean,
+    showCover: Boolean,
+    useShapedPlaceholders: Boolean = false, // <--- добавить сюда
+    onClick: () -> Unit
+){
+
     val containerColor = if (isCurrent) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
     } else {
@@ -349,9 +368,11 @@ fun TrackListItem(
             trackUri = track.uri,
             customCoverUri = track.customCoverUri,
             showCover = showCover,
+            useShapedPlaceholder = useShapedPlaceholders,
+            shapeSeed = track.id,
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(8.dp)),
+                .size(48.dp)
+                .clip(RoundedCornerShape(10.dp)),
             iconSize = 24.dp
         )
         Spacer(modifier = Modifier.width(16.dp))
@@ -359,7 +380,7 @@ fun TrackListItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
                     Icon(
-                        imageVector = Icons.Default.VolumeUp,
+                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -394,12 +415,14 @@ fun TrackListItem(
     }
 }
 @Composable
-fun TrackGridItem(
+private fun TrackGridItem(
     track: AudioTrack,
-    onClick: () -> Unit,
-    isCurrent: Boolean = false,
-    showCover: Boolean = true
-) {
+    isCurrent: Boolean,
+    showCover: Boolean,
+    useShapedPlaceholders: Boolean = false, // <--- добавить сюда
+    onClick: () -> Unit
+){
+
     val containerColor = if (isCurrent) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
     } else {
@@ -425,11 +448,13 @@ fun TrackGridItem(
             trackUri = track.uri,
             customCoverUri = track.customCoverUri,
             showCover = showCover,
+            useShapedPlaceholder = useShapedPlaceholders,
+            shapeSeed = track.id,
             modifier = Modifier
                 .aspectRatio(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp)),
-            iconSize = 40.dp
+            iconSize = 42.dp
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(

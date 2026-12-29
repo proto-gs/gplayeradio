@@ -2,14 +2,18 @@ package sound.gplayeraudio.data
 
 import android.content.ContentUris
 import android.content.Context
-import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
+import android.util.JsonReader
+import android.util.JsonWriter
 import android.util.Log
-import org.json.JSONArray
-import org.json.JSONObject
+import androidx.core.net.toUri
 import sound.gplayeraudio.R
 import sound.gplayeraudio.model.AudioTrack
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 private const val TAG = "AudioTrackStorage"
 private const val CACHE_FILE_NAME = "cached_tracks.json"
@@ -21,28 +25,36 @@ private const val KEY_TITLE = "title"
 private const val KEY_ARTIST = "artist"
 private const val KEY_DURATION = "duration"
 private const val KEY_ALBUM_ID = "albumId"
+private const val KEY_FOLDER_PATH = "folderPath"
 
 fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
     val tracks = mutableListOf<AudioTrack>()
     val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-    val projection = arrayOf(
+
+    val projectionList = mutableListOf(
         MediaStore.Audio.Media._ID,
         MediaStore.Audio.Media.TITLE,
         MediaStore.Audio.Media.ARTIST,
         MediaStore.Audio.Media.DURATION,
-        MediaStore.Audio.Media.ALBUM_ID
+        MediaStore.Audio.Media.ALBUM_ID,
+        MediaStore.Audio.Media.DATA
     )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        projectionList.add(MediaStore.Audio.Media.RELATIVE_PATH)
+    }
 
     val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
     val selectionArgs = arrayOf(MIN_DURATION_MS.toString())
     val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
     val unknownTrack = context.getString(R.string.unknown_track)
     val unknownArtist = context.getString(R.string.unknown_artist)
+    @Suppress("DEPRECATION")
+    val externalRoot = Environment.getExternalStorageDirectory().path
 
     try {
         context.contentResolver.query(
             collection,
-            projection,
+            projectionList.toTypedArray(),
             selection,
             selectionArgs,
             sortOrder
@@ -52,6 +64,12 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
             val artistColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST)
             val durationColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
             val albumIdColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
+            val dataColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
+            val relPathColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
+            } else {
+                -1
+            }
 
             if (idColumn == -1) return emptyList()
 
@@ -61,6 +79,18 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
                 val rawArtist = if (artistColumn != -1) cursor.getString(artistColumn) else null
                 val duration = if (durationColumn != -1) cursor.getLong(durationColumn) else 0L
                 val albumId = if (albumIdColumn != -1) cursor.getLong(albumIdColumn) else 0L
+
+                val fullPath = if (dataColumn != -1) cursor.getString(dataColumn) ?: "" else ""
+                val fromData = if (fullPath.isNotBlank()) File(fullPath).parent ?: "" else ""
+                val folderPath = if (fromData.isNotEmpty()) {
+                    fromData
+                } else if (relPathColumn != -1) {
+                    val rel = (cursor.getString(relPathColumn) ?: "").trim('/')
+                    if (rel.isNotEmpty()) "$externalRoot/$rel" else externalRoot
+                } else {
+                    ""
+                }
+
                 val contentUri = ContentUris.withAppendedId(collection, id)
 
                 val cleanTitle = rawTitle
@@ -78,7 +108,8 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
                         title = cleanTitle,
                         artist = cleanArtist,
                         duration = duration,
-                        albumId = albumId
+                        albumId = albumId,
+                        folderPath = folderPath
                     )
                 )
             }
@@ -89,32 +120,34 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
         Log.e(TAG, "Ошибка при чтении MediaStore", e)
     }
 
-    return tracks
+    return applyOverridesToTracks(context, tracks)
+
 }
 
 fun saveTracksToStorage(context: Context, tracks: List<AudioTrack>) {
     try {
-        val jsonArray = JSONArray()
-        tracks.forEach { track ->
-            val obj = JSONObject().apply {
-                put(KEY_ID, track.id)
-                put(KEY_URI, track.uri.toString())
-                put(KEY_TITLE, track.title)
-                put(KEY_ARTIST, track.artist)
-                put(KEY_DURATION, track.duration)
-                put(KEY_ALBUM_ID, track.albumId)
-            }
-            jsonArray.put(obj)
-        }
-
         val targetFile = File(context.filesDir, CACHE_FILE_NAME)
         val tempFile = File(context.filesDir, "$CACHE_FILE_NAME.tmp")
 
-        tempFile.writeText(jsonArray.toString())
-        if (!tempFile.renameTo(targetFile)) {
-            targetFile.writeText(jsonArray.toString())
-            tempFile.delete()
+        tempFile.bufferedWriter().use { out ->
+            JsonWriter(out).use { writer ->
+                writer.beginArray()
+                tracks.forEach { track ->
+                    writer.beginObject()
+                    writer.name(KEY_ID).value(track.id)
+                    writer.name(KEY_URI).value(track.uri.toString())
+                    writer.name(KEY_TITLE).value(track.title)
+                    writer.name(KEY_ARTIST).value(track.artist)
+                    writer.name(KEY_DURATION).value(track.duration)
+                    writer.name(KEY_ALBUM_ID).value(track.albumId)
+                    writer.name(KEY_FOLDER_PATH).value(track.folderPath)
+                    writer.endObject()
+                }
+                writer.endArray()
+            }
         }
+
+        atomicReplaceFile(tempFile, targetFile)
     } catch (e: Exception) {
         Log.e(TAG, "Ошибка сохранения кеша треков", e)
     }
@@ -129,28 +162,73 @@ fun loadTracksFromStorage(context: Context): List<AudioTrack> {
     val unknownArtist = context.getString(R.string.unknown_artist)
 
     try {
-        val jsonString = file.readText()
-        if (jsonString.isBlank()) return emptyList()
+        file.bufferedReader().use { input ->
+            JsonReader(input).use { reader ->
+                reader.beginArray()
+                while (reader.hasNext()) {
+                    var id = 0L
+                    var uriString = ""
+                    var title = ""
+                    var artist = ""
+                    var duration = 0L
+                    var albumId = 0L
+                    var folderPath = ""
 
-        val jsonArray = JSONArray(jsonString)
-        for (i in 0 until jsonArray.length()) {
-            val obj = jsonArray.optJSONObject(i) ?: continue
-            val uriString = obj.optString(KEY_URI)
-            if (uriString.isEmpty()) continue
+                    reader.beginObject()
+                    while (reader.hasNext()) {
+                        when (reader.nextName()) {
+                            KEY_ID -> id = reader.nextLong()
+                            KEY_URI -> uriString = reader.nextString()
+                            KEY_TITLE -> title = reader.nextString()
+                            KEY_ARTIST -> artist = reader.nextString()
+                            KEY_DURATION -> duration = reader.nextLong()
+                            KEY_ALBUM_ID -> albumId = reader.nextLong()
+                            KEY_FOLDER_PATH -> folderPath = reader.nextString()
+                            else -> reader.skipValue()
+                        }
+                    }
+                    reader.endObject()
 
-            result.add(
-                AudioTrack(
-                    id = obj.optLong(KEY_ID, 0L),
-                    uri = Uri.parse(uriString),
-                    title = obj.optString(KEY_TITLE).ifBlank { unknownTrack },
-                    artist = obj.optString(KEY_ARTIST).ifBlank { unknownArtist },
-                    duration = obj.optLong(KEY_DURATION, 0L),
-                    albumId = obj.optLong(KEY_ALBUM_ID, 0L)
-                )
-            )
+                    if (uriString.isNotEmpty()) {
+                        result.add(
+                            AudioTrack(
+                                id = id,
+                                uri = uriString.toUri(),
+                                title = title.ifBlank { unknownTrack },
+                                artist = artist.ifBlank { unknownArtist },
+                                duration = duration,
+                                albumId = albumId,
+                                folderPath = folderPath
+                            )
+                        )
+                    }
+                }
+                reader.endArray()
+            }
         }
     } catch (e: Exception) {
         Log.e(TAG, "Ошибка чтения кеша треков, файл может быть поврежден", e)
     }
-    return result
+    return applyOverridesToTracks(context, result)
+
+}
+
+internal fun atomicReplaceFile(tempFile: File, targetFile: File) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        try {
+            Files.move(
+                tempFile.toPath(),
+                targetFile.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE
+            )
+            return
+        } catch (_: Exception) {
+
+        }
+    }
+    if (!tempFile.renameTo(targetFile)) {
+        tempFile.copyTo(targetFile, overwrite = true)
+        tempFile.delete()
+    }
 }

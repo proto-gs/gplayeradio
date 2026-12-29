@@ -9,13 +9,18 @@ plugins {
 val localProperties = Properties().apply {
     val localPropertiesFile = rootProject.file("local.properties")
     if (localPropertiesFile.exists()) {
-        load(FileInputStream(localPropertiesFile))
+        FileInputStream(localPropertiesFile).use { load(it) }
     }
 }
 
+
 android {
     namespace = "sound.gplayeraudio"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     signingConfigs {
         create("release") {
@@ -29,9 +34,10 @@ android {
     defaultConfig {
         applicationId = "sound.gplayeraudio"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 3
-        versionName = "2.2"
+        //noinspection OldTargetApi
+        targetSdk = 37
+        versionCode = 5
+        versionName = "2.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val supportUrl = localProperties.getProperty("SUPPORT_URL") ?: ""
@@ -43,7 +49,17 @@ android {
         buildConfigField("String", "PRIVACY_POLICY_URL_RU", "\"$privacyRu\"")
         buildConfigField("String", "PRIVACY_POLICY_URL_EN", "\"$privacyEn\"")
 
+        buildConfigField(
+            "String",
+            "SUPPORT_OZON_URL",
+            "\"${localProperties.getProperty("SUPPORT_OZON_URL", "")}\""
+        )
 
+        buildConfigField(
+            "String",
+            "SUPPORT_EMAIL",
+            "\"${localProperties.getProperty("SUPPORT_EMAIL", "")}\""
+        )
 
         val sourceCodeUrl = localProperties.getProperty("SOURCE_CODE_URL") ?: ""
         buildConfigField("String", "SOURCE_CODE_URL", "\"$sourceCodeUrl\"")
@@ -65,21 +81,21 @@ android {
         buildConfigField("String", "WALLET_USDT_TRC20", "\"$walletUsdtTrc20\"")
 
 
-
     }
 
 
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
     }
+
 
 
     compileOptions {
@@ -91,13 +107,33 @@ android {
         compose = true
         buildConfig = true
     }
+
+}
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
+    }
 }
 
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
             val vName = output.versionName.getOrElse("1.0")
-            output.outputFileName.set("gaudioplayer-$vName.apk")
+            @Suppress("UnstableApiUsage")
+            output.outputFileName.set("gplayeraudio-$vName.apk")
+        }
+    }
+}
+tasks.configureEach {
+    if (name == "bundleRelease") {
+        doLast {
+            val vName = android.defaultConfig.versionName ?: "1.0"
+            val bundleDir = layout.buildDirectory.dir("outputs/bundle/release").get().asFile
+            val originalAab = File(bundleDir, "app-release.aab")
+            val renamedAab = File(bundleDir, "gplayeraudio-$vName.aab")
+            if (originalAab.exists()) {
+                originalAab.renameTo(renamedAab)
+            }
         }
     }
 }
@@ -111,21 +147,19 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation("androidx.media3:media3-exoplayer:1.4.1")
-    implementation("androidx.media3:media3-session:1.4.1")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("io.coil-kt:coil-compose:2.6.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("com.github.AdrienPoupa:jaudiotagger:2.2.3")
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.media3.session)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.coil.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.jaudiotagger)
+    implementation(libs.androidx.appcompat)
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-
-
-
 }

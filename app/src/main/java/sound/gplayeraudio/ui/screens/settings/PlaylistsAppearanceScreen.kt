@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
@@ -22,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import sound.gplayeraudio.R
 import sound.gplayeraudio.model.ActiveTrackClickAction
 import sound.gplayeraudio.ui.theme.appString
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import sound.gplayeraudio.ui.theme.getLocalizedTitle
 
 @ExperimentalMaterial3Api
 @Composable
@@ -30,6 +31,8 @@ fun PlaylistsAppearanceScreen(
     onAddPlaylistButtonInHeaderChanged: (Boolean) -> Unit,
     activeTrackClickAction: ActiveTrackClickAction,
     hideAutoPlaylists: Boolean,
+    useShapedPlaceholders: Boolean = false,
+    onUseShapedPlaceholdersChanged: (Boolean) -> Unit = {},
     onHideAutoPlaylistsChanged: (Boolean) -> Unit,
     onActiveTrackClickActionChanged: (ActiveTrackClickAction) -> Unit,
     onBack: () -> Unit
@@ -65,16 +68,21 @@ fun PlaylistsAppearanceScreen(
                 )
             )
         },
+
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(top = paddingValues.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp, bottom = 32.dp),
+                .padding(
+                    top = 8.dp,
+                    bottom = 32.dp + paddingValues.calculateBottomPadding()
+                ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -148,7 +156,42 @@ fun PlaylistsAppearanceScreen(
                         )
                     )
                 }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onUseShapedPlaceholdersChanged(!useShapedPlaceholders) }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 16.dp)
+                ) {
+                    Text(
+                        text = appString(R.string.playlist_shaped_placeholders),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 16.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = appString(R.string.playlist_shaped_placeholders_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp
+                    )
+                }
 
+                Switch(
+                    checked = useShapedPlaceholders,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
+            }
             val arrowRotation by animateFloatAsState(
                 targetValue = if (isActionMenuExpanded) 180f else 0f,
                 label = "DropdownArrowRotation"

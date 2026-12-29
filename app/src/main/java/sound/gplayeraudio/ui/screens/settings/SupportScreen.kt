@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -36,8 +35,11 @@ import androidx.compose.ui.unit.sp
 import sound.gplayeraudio.BuildConfig
 import sound.gplayeraudio.R
 import sound.gplayeraudio.ui.theme.appString
+import androidx.compose.material.icons.automirrored.outlined.ForwardToInbox
+import android.content.Intent
+import androidx.core.net.toUri
+import androidx.compose.ui.platform.LocalClipboardManager
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SupportScreen(
     onBack: () -> Unit
@@ -45,10 +47,10 @@ fun SupportScreen(
     BackHandler(enabled = true) {
         onBack()
     }
-
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
     val scrollState = rememberScrollState()
     val uriHandler = LocalUriHandler.current
-    val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
 
     val copiedTemplate = appString(R.string.support_wallet_copied)
@@ -57,10 +59,13 @@ fun SupportScreen(
     val copyWallet: (String, String) -> Unit = { name, address ->
         if (address.isNotBlank()) {
             clipboardManager.setText(AnnotatedString(address))
-            val message = runCatching { String.format(copiedTemplate, name) }.getOrDefault(name)
+            val message = runCatching {
+                String.format(java.util.Locale.getDefault(), copiedTemplate, name)
+            }.getOrDefault(name)
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
+
 
     val openLink: (String) -> Unit = { url ->
         if (url.isNotBlank()) {
@@ -70,6 +75,22 @@ fun SupportScreen(
                 Log.e("SupportScreen", "Failed to open url: $url", e)
                 Toast.makeText(context, openLinkError, Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+    val emailSubject = appString(R.string.support_email_subject)
+    val noEmailAppError = appString(R.string.error_no_email_app)
+
+    val sendEmail: () -> Unit = {
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = "mailto:".toUri()
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(BuildConfig.SUPPORT_EMAIL))
+            putExtra(Intent.EXTRA_SUBJECT, emailSubject)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            Log.e("SupportScreen", "No email app found", e)
+            Toast.makeText(context, noEmailAppError, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -108,8 +129,11 @@ fun SupportScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(bottom = 32.dp)
+                .padding(
+                    bottom = 32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                )
         ) {
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -192,6 +216,25 @@ fun SupportScreen(
             Spacer(modifier = Modifier.height(28.dp))
 
             Text(
+                text = appString(R.string.support_section_idea),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            SupportVectorActionCard(
+                icon = Icons.AutoMirrored.Outlined.ForwardToInbox,
+                title = appString(R.string.support_write_email_title),
+                subtitle = appString(R.string.support_write_email_subtitle),
+                onClick = sendEmail
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
                 text = appString(R.string.support_section_russia),
                 color = MaterialTheme.colorScheme.primary,
                 fontSize = 14.sp,
@@ -200,6 +243,15 @@ fun SupportScreen(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
+
+            SupportActionCard(
+                icon = painterResource(id = R.drawable.ic_ozon),
+                title = appString(R.string.support_ozon_title),
+                subtitle = appString(R.string.support_ozon_subtitle),
+                onClick = { openLink(BuildConfig.SUPPORT_OZON_URL) }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             SupportActionCard(
                 icon = painterResource(id = R.drawable.ic_cloudtips),
@@ -216,6 +268,7 @@ fun SupportScreen(
                 subtitle = appString(R.string.support_yookassa_subtitle),
                 onClick = { openLink(BuildConfig.SUPPORT_YOOKASSA_URL) }
             )
+
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -370,6 +423,53 @@ private fun SupportActionCard(
                 modifier = Modifier.fillMaxSize()
             )
         }
+        Spacer(modifier = Modifier.width(18.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                lineHeight = 18.sp
+            )
+        }
+    }
+}
+@Composable
+private fun SupportVectorActionCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .shadow(elevation = 2.dp, shape = RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(20.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(28.dp)
+        )
         Spacer(modifier = Modifier.width(18.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

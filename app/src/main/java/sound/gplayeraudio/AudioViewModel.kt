@@ -1,5 +1,6 @@
 package sound.gplayeraudio
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
@@ -22,9 +23,18 @@ import sound.gplayeraudio.data.fetchLocalAudioTracks
 import sound.gplayeraudio.data.loadTracksFromStorage
 import sound.gplayeraudio.data.saveTracksToStorage
 import sound.gplayeraudio.model.AudioTrack
+import sound.gplayeraudio.model.FolderFilterMode
 import sound.gplayeraudio.model.TrackSortOrder
+import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = "AudioViewModel"
+
+data class MusicFolderInfo(
+    val path: String,
+    val name: String,
+    val trackCount: Int
+)
 
 class AudioViewModel : ViewModel() {
     private val _tracks = MutableStateFlow<List<AudioTrack>>(emptyList())
@@ -33,36 +43,116 @@ class AudioViewModel : ViewModel() {
     private val _allTracks = MutableStateFlow<List<AudioTrack>>(emptyList())
     val allTracks: StateFlow<List<AudioTrack>> = _allTracks.asStateFlow()
 
+    private val _availableFolders = MutableStateFlow<List<MusicFolderInfo>>(emptyList())
+    val availableFolders: StateFlow<List<MusicFolderInfo>> = _availableFolders.asStateFlow()
+
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     private var rawTracks: List<AudioTrack> = emptyList()
     private var currentSortOrder: TrackSortOrder = TrackSortOrder.DATE_ADDED
     private var currentSearchQuery: String = ""
+    private var minDurationSeconds: Int = 0
+    private var folderFilterMode: FolderFilterMode = FolderFilterMode.ALL
+    private var selectedFolders: Set<String> = emptySet()
 
     private var contentObserver: ContentObserver? = null
+    @SuppressLint("StaticFieldLeak")
     private var observedContext: Context? = null
     private var debounceJob: Job? = null
     private var loadJob: Job? = null
+    private var recomputeJob: Job? = null
 
     fun setSearchQuery(query: String) {
         currentSearchQuery = query
-        _tracks.value = applyFilterAndSort(rawTracks, currentSearchQuery, currentSortOrder)
+        recomputeLists()
     }
 
     fun setSortOrder(order: TrackSortOrder) {
         currentSortOrder = order
-        _allTracks.value = applyFilterAndSort(rawTracks, "", order)
-        _tracks.value = applyFilterAndSort(rawTracks, currentSearchQuery, order)
+        recomputeLists()
+    }
+
+    fun updateFileFilters(
+        minDurationSeconds: Int,
+        folderFilterMode: FolderFilterMode,
+        selectedFolders: Set<String>
+    ) {
+        this.minDurationSeconds = minDurationSeconds
+        this.folderFilterMode = folderFilterMode
+        this.selectedFolders = selectedFolders
+        recomputeLists()
     }
 
     fun updateSingleTrack(updatedTrack: AudioTrack) {
         rawTracks = rawTracks.map { if (it.id == updatedTrack.id) updatedTrack else it }
-        _allTracks.value = applyFilterAndSort(rawTracks, "", currentSortOrder)
-        _tracks.value = applyFilterAndSort(rawTracks, currentSearchQuery, currentSortOrder)
+        recomputeFolders()
+        recomputeLists()
     }
 
-    private fun applyFilterAndSort(
+    private fun recomputeFolders() {
+        _availableFolders.value = rawTracks
+            .filter { it.folderPath.isNotEmpty() }
+            .groupBy { it.folderPath }
+            .map { [path, tracksInFolder] ->
+                MusicFolderInfo(
+                    path = path,
+                    name = File(path).name.ifEmpty { path },
+                    trackCount = tracksInFolder.size
+                )
+            }
+            .sortedBy { it.name.lowercase() }
+    }
+
+    private fun recomputeLists() {
+        val snapshotTracks = rawTracks
+        val snapshotQuery = currentSearchQuery
+        val snapshotOrder = currentSortOrder
+        val snapshotMinDuration = minDurationSeconds
+        val snapshotFilterMode = folderFilterMode
+        val snapshotFolders = selectedFolders
+
+        recomputeJob?.cancel()
+        recomputeJob = viewModelScope.launch {
+            val [sortedAll, sortedVisible] = withContext(Dispatchers.Default) {
+                val visibleByRules = applyFileRules(
+                    list = snapshotTracks,
+                    minDurationSeconds = snapshotMinDuration,
+                    folderFilterMode = snapshotFilterMode,
+                    selectedFolders = snapshotFolders
+                )
+                val all = applySearchAndSort(visibleByRules, "", snapshotOrder)
+                val visible = if (snapshotQuery.isBlank()) {
+                    all
+                } else {
+                    applySearchAndSort(visibleByRules, snapshotQuery, snapshotOrder)
+                }
+                all to visible
+            }
+            _allTracks.value = sortedAll
+            _tracks.value = sortedVisible
+        }
+    }
+
+    private fun applyFileRules(
+        list: List<AudioTrack>,
+        minDurationSeconds: Int,
+        folderFilterMode: FolderFilterMode,
+        selectedFolders: Set<String>
+    ): List<AudioTrack> {
+        val minDurationMs = minDurationSeconds * 1000L
+        return list.filter { track ->
+            val matchesDuration = minDurationMs <= 0L || track.duration >= minDurationMs
+            val matchesFolder = when (folderFilterMode) {
+                FolderFilterMode.ALL -> true
+                FolderFilterMode.WHITELIST -> selectedFolders.isEmpty() || track.folderPath in selectedFolders
+                FolderFilterMode.BLACKLIST -> track.folderPath !in selectedFolders
+            }
+            matchesDuration && matchesFolder
+        }
+    }
+
+    private fun applySearchAndSort(
         list: List<AudioTrack>,
         query: String,
         order: TrackSortOrder
@@ -99,8 +189,8 @@ class AudioViewModel : ViewModel() {
                     }
                     if (savedTracks.isNotEmpty() && rawTracks.isEmpty()) {
                         rawTracks = savedTracks
-                        _allTracks.value = applyFilterAndSort(savedTracks, "", currentSortOrder)
-                        _tracks.value = applyFilterAndSort(savedTracks, currentSearchQuery, currentSortOrder)
+                        recomputeFolders()
+                        recomputeLists()
                     }
                 }
 
@@ -110,17 +200,15 @@ class AudioViewModel : ViewModel() {
 
                 if (scannedTracks != rawTracks || isManualRefresh) {
                     rawTracks = scannedTracks
-                    _allTracks.value = applyFilterAndSort(scannedTracks, "", currentSortOrder)
-                    _tracks.value = applyFilterAndSort(scannedTracks, currentSearchQuery, currentSortOrder)
+                    recomputeFolders()
+                    recomputeLists()
                     withContext(Dispatchers.IO) {
                         saveTracksToStorage(appContext, scannedTracks)
                     }
                 }
 
                 if (isManualRefresh) {
-                    delay(450)
-                }
-                if (isManualRefresh) {
+                    delay(450.milliseconds)
                     _isRefreshing.value = false
                 }
             } catch (ce: CancellationException) {
@@ -144,7 +232,7 @@ class AudioViewModel : ViewModel() {
                         super.onChange(selfChange)
                         debounceJob?.cancel()
                         debounceJob = viewModelScope.launch {
-                            delay(1500)
+                            delay(1500.milliseconds)
                             loadTracks(appContext, isManualRefresh = false)
                         }
                     }
@@ -177,9 +265,10 @@ class AudioViewModel : ViewModel() {
             observedContext = null
         }
     }
-
+    @SuppressLint("EmptySuperCall")
     override fun onCleared() {
         loadJob?.cancel()
+        recomputeJob?.cancel()
         unregisterObserver()
         super.onCleared()
     }

@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.MusicNote
@@ -31,13 +31,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import sound.gplayeraudio.R
-import sound.gplayeraudio.model.AppLanguage
 import sound.gplayeraudio.model.CoverShape
 import sound.gplayeraudio.model.PlayerSliderStyle
 import sound.gplayeraudio.ui.components.MaterialCoverShape
 import sound.gplayeraudio.ui.components.PlayerProgressSlider
 import sound.gplayeraudio.ui.components.SideArchShape
 import sound.gplayeraudio.ui.theme.appString
+import sound.gplayeraudio.ui.theme.getLocalizedTitle
 
 @ExperimentalMaterial3Api
 @Composable
@@ -58,7 +58,6 @@ fun PlayerAppearanceScreen(
     onFramedControlsChanged: (Boolean) -> Unit,
     framedGrayFill: Boolean,
     onFramedGrayFillChanged: (Boolean) -> Unit,
-    appLanguage: AppLanguage,
     onBack: () -> Unit
 ) {
     BackHandler(enabled = true) {
@@ -73,7 +72,7 @@ fun PlayerAppearanceScreen(
             var lastTime = withFrameNanos { it }
             while (true) {
                 val now = withFrameNanos { it }
-                val dt = (now - lastTime) / 1_000_000_000f
+                val dt = ((now - lastTime) / 1_000_000_000f).coerceAtMost(0.1f)
                 lastTime = now
                 previewRotation = (previewRotation + 24f * dt) % 360f
             }
@@ -96,7 +95,7 @@ fun PlayerAppearanceScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = appString(R.string.back),
                             tint = MaterialTheme.colorScheme.onBackground
                         )
@@ -112,11 +111,15 @@ fun PlayerAppearanceScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(top = paddingValues.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp, bottom = 32.dp),
+                .padding(
+                    top = 8.dp,
+                    bottom = 32.dp + paddingValues.calculateBottomPadding()
+                ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -126,7 +129,7 @@ fun PlayerAppearanceScreen(
                     .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                val resolvedCoverShape = MaterialCoverShape(currentShape)
+                val resolvedCoverShape = remember(currentShape) { MaterialCoverShape(currentShape) }
                 val basePreviewModifier = Modifier
                     .size(130.dp)
                     .graphicsLayer {
@@ -378,7 +381,7 @@ fun PlayerAppearanceScreen(
                             true to appString(R.string.framed_fill_gray)
                         )
 
-                        options.forEach { (isGray, label) ->
+                        options.forEach { [isGray, label] ->
                             val selected = framedGrayFill == isGray
                             val bg = if (selected) {
                                 MaterialTheme.colorScheme.primaryContainer
@@ -445,10 +448,11 @@ fun PlayerAppearanceScreen(
                             .padding(vertical = 12.dp, horizontal = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        val itemCoverShape = remember(shape) { MaterialCoverShape(shape) }
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .clip(MaterialCoverShape(shape))
+                                .clip(itemCoverShape)
                                 .background(
                                     if (isSelected) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surfaceVariant

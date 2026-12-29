@@ -1,7 +1,5 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="Typo">
     <string name="app_name">gplayeraudio</string>
-
-    <!-- Вкладки и общие -->
     <string name="tab_library">Медиатека</string>
     <string name="tab_playlists">Плейлисты</string>
     <string name="tab_settings">Настройки</string>
@@ -13,13 +11,9 @@
     <string name="delete">Удалить</string>
     <string name="edit">Редактировать</string>
     <string name="saved">Сохранено</string>
-
-    <!-- Разрешения -->
     <string name="permission_required">Приложению нужен доступ к аудиофайлам</string>
     <string name="grant_permission">Предоставить разрешение</string>
     <string name="grant_access">Предоставить доступ</string>
-
-    <!-- Медиатека -->
     <string name="change_view">Сменить вид</string>
     <string name="no_music_found">Музыка на устройстве не найдена</string>
     <string name="unknown_track">Неизвестный трек</string>
@@ -36,18 +30,14 @@
     <string name="search_tracks">Поиск треков</string>
     <string name="search_hint">Название или исполнитель…</string>
     <string name="clear_search">Очистить</string>
-
-    <!-- Действия при нажатии на активный трек -->
     <string name="active_track_click_title">При нажатии на играющий трек</string>
     <string name="action_pause_resume">Пауза / Воспроизведение</string>
     <string name="action_open_player">Открытие плеера</string>
     <string name="action_restart">Повторное воспроизведение</string>
     <string name="action_do_nothing">Ничего не делать</string>
-
-    <!-- Плеер и Мини-плеер -->
     <string name="playback_speed">Скорость воспроизведения</string>
     <string name="speed_normal">1.0x (Обычная)</string>
-    <string name="selected">Выбрано</string>
+    <string name="selected" tools:ignore="PrivateResource">Выбрано</string>
     <string name="play_pause">Пауза / Воспроизведение</string>
     <string name="play">Воспроизведение</string>
     <string name="listen">Слушать</string>
@@ -61,8 +51,6 @@
     <string name="playback_queue_count">Очередь воспроизведения (%1$d)</string>
     <string name="lyrics">Текст песни</string>
     <string name="lyrics_not_found">Текст песни не найден</string>
-
-    <!-- Редактирование трека -->
     <string name="edit_track_title">Редактировать трек</string>
     <string name="change_cover">Изменить обложку</string>
     <string name="track_title_label">Название трека</string>
@@ -76,8 +64,7 @@
     <string name="error_write_file">Нет доступа на запись в файл</string>
     <string name="error_file_denied">Система запретила изменение файла</string>
     <string name="error_file_format">Ошибка формата файла</string>
-
-    <!-- Плейлисты -->
+    <string name="reset_local_override">Сбросить изменения в плеере</string>
     <string name="new_playlist">Новый плейлист</string>
     <string name="create_playlist">Создать плейлист</string>
     <string name="playlist_name_hint">Название плейлиста</string>
@@ -107,15 +94,12 @@
     <string name="tracks_count_one">%1$d трек</string>
     <string name="tracks_count_few">%1$d трека</string>
     <string name="tracks_count_many">%1$d треков</string>
-
-    <!-- Настройки: разделы и пункты -->
     <string name="settings_section_appearance">Оформление</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_library_appearance">Медиатека</string>
     <string name="settings_mini_player_appearance">Мини-плеер</string>
     <string name="settings_player_appearance">Плеер</string>
     <string name="settings_navigation_appearance">Навигация</string>
-    <string name="settings_section_sound">Звук</string>
     <string name="settings_equalizer">Эквалайзер</string>
     <string name="equalizer_on">Включён</string>
     <string name="equalizer_off">Выключен</string>
@@ -123,13 +107,11 @@
     <string name="settings_language">Язык</string>
     <string name="lang_russian">Русский</string>
     <string name="lang_english">Английский</string>
-
-    <!-- Темы -->
+    <string name="settings_notifications">Уведомления</string>
+    <string name="settings_notifications_subtitle">Кнопки в шторке, обложка и поведение при паузе</string>
     <string name="theme_system">Как в системе</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
-
-    <!-- Настройки навигации -->
     <string name="hide_nav_on_scroll">Скрывать навигацию при пролистывании</string>
     <string name="hide_nav_on_scroll_subtitle">Скрывать панель навигации при прокрутке списка</string>
     <string name="show_nav_labels">Подписи в навигации</string>
@@ -139,8 +121,6 @@
     <string name="nav_search_button">Кнопка поиска рядом</string>
     <string name="nav_search_button_subtitle">Отдельный кружок поиска справа (убирает поиск из шапки медиатеки)</string>
     <string name="nav_size">Размер навигации</string>
-
-    <!-- Настройки медиатеки -->
     <string name="hide_player_on_scroll">Скрывать плеер при пролистывании</string>
     <string name="hide_player_subtitle">Если мини-плеер включен</string>
     <string name="show_track_covers">Показывать обложки треков</string>
@@ -151,8 +131,6 @@
     <string name="auto_refresh_library_subtitle">Автоматически добавлять новые треки без перезапуска</string>
     <string name="show_search_button">Кнопка поиска</string>
     <string name="show_search_button_subtitle">Показывать иконку поиска в шапке медиатеки</string>
-
-    <!-- Настройки мини-плеера -->
     <string name="mini_progress">Полоса прогресса</string>
     <string name="mini_progress_subtitle">Тонкая линия прогресса снизу мини-плеера</string>
     <string name="mini_marquee">Бегущая строка</string>
@@ -166,12 +144,9 @@
     <string name="preview_track_1_artist">Исполнитель №1</string>
     <string name="preview_track_2_title">Второй тестовый трек (свайпни или нажми вперед)</string>
     <string name="preview_track_2_artist">Исполнитель №2</string>
-
-    <!-- Настройки плеера -->
     <string name="rotate_cover">Вращение обложки</string>
     <string name="rotate_cover_subtitle">Плавно крутить обложку во время воспроизведения</string>
     <string name="show_lyrics_button">Кнопка текста песни</string>
-
     <string name="show_lyrics_button_subtitle">Показывать кнопку открытия текста внизу плеера</string>
     <string name="show_queue_button">Кнопка очереди</string>
     <string name="show_queue_button_subtitle">Показывать кнопку списка воспроизведения внизу плеера</string>
@@ -188,8 +163,6 @@
     <string name="slider_classic_subtitle">Стандартный ползунок с круглым бегунком</string>
     <string name="slider_minimal_title">Минималистичный</string>
     <string name="slider_minimal_subtitle">Тонкая полоса с аккуратной точкой</string>
-
-    <!-- Формы обложек -->
     <string name="shape_rounded">Скругленный</string>
     <string name="shape_circle">Круг</string>
     <string name="shape_squircle">Сквиркл</string>
@@ -205,8 +178,6 @@
     <string name="shape_heart">Сердечко</string>
     <string name="shape_arch">Арка</string>
     <string name="shape_pentagon">Пятиугольник</string>
-
-    <!-- Эквалайзер -->
     <string name="reset">Сбросить</string>
     <string name="equalizer_enabled_title">Эквалайзер включён</string>
     <string name="equalizer_disabled_title">Эквалайзер выключен</string>
@@ -224,8 +195,6 @@
     <string name="preset_jazz">Джаз</string>
     <string name="preset_pop">Поп</string>
     <string name="preset_rock">Рок</string>
-
-    <!-- Раздел и экран "О приложении" -->
     <string name="settings_section_about">О приложении</string>
     <string name="settings_about">О приложении</string>
     <string name="about_version">Версия %1$s</string>
@@ -242,17 +211,15 @@
     <string name="license_media3_subtitle">Аудиодвижок и медиасессии • Apache License 2.0</string>
     <string name="license_coil_subtitle">Загрузка и кэширование обложек • Apache License 2.0</string>
     <string name="license_androidx_subtitle">Базовые компоненты и жизненный цикл • Apache License 2.0</string>
-
-    <!-- Support Screen -->
     <string name="support_thanks_title">Спасибо, что пользуетесь gplayeraudio</string>
     <string name="support_thanks_description">Плеер создаётся в свободное время, остаётся полностью бесплатным и без рекламы. Ваша поддержка помогает выпускать обновления чаще и развивать проект.</string>
     <string name="support_roadmap_header">Вот что планируется в ближайшее время:</string>
-    <string name="support_roadmap_1_title">Темы и стиль Material You</string>
-    <string name="support_roadmap_1_desc">Появятся ещё больше акцентных тем в стиле Material You</string>
-    <string name="support_roadmap_2_title">Изменение и группировка в настройках</string>
-    <string name="support_roadmap_2_desc">Появится больше настроек, и они будут сгруппированы и отсортированы</string>
-    <string name="support_roadmap_3_title">Разные виды навигации</string>
-    <string name="support_roadmap_3_desc">Появится выбор вариантов навигации</string>
+    <string name="support_roadmap_1_title">Тема плеера</string>
+    <string name="support_roadmap_1_desc">Появится возможность включить в настройках применение цветовой палитры с обложки трека в стиле Material You</string>
+    <string name="support_roadmap_2_title">Обновление редактирования треков</string>
+    <string name="support_roadmap_2_desc">Добавится больше пунктов для редактирования песен</string>
+    <string name="support_roadmap_3_title">Категории в медиатеке</string>
+    <string name="support_roadmap_3_desc">Появится возможность перемещаться по категориям в медиатеке</string>
     <string name="support_section_russia">Для России (карты РФ и СБП)</string>
     <string name="support_cloudtips_title">Поддержать через CloudTips</string>
     <string name="support_cloudtips_subtitle">Поддержать приложение через CloudTips и предложить идею</string>
@@ -263,20 +230,98 @@
     <string name="support_ltc_subtitle">Нажмите, чтобы скопировать адрес LTC-кошелька</string>
     <string name="support_sol_subtitle">Нажмите, чтобы скопировать адрес Solana-кошелька</string>
     <string name="support_wallet_copied">Адрес %1$s скопирован</string>
-
     <string name="settings_playlists_appearance">Плейлист</string>
     <string name="add_playlist_in_header_title">Кнопка создания в шапке</string>
     <string name="add_playlist_in_header_subtitle">Вместо кнопки в нижней панели плейлиста теперь плюсик в шапке</string>
-
     <string name="hide_auto_playlists_title">Скрыть автоплейлисты</string>
     <string name="hide_auto_playlists_subtitle">Убирает «Избранное», «Недавно добавленные» и «Самые прослушиваемые»</string>
-
     <string name="about_section_extra">Дополнительно</string>
     <string name="about_website_title">Сайт приложения</string>
     <string name="about_website_subtitle">Официальный сайт на APK.COM</string>
-
     <string name="license_jaudiotagger_subtitle">Редактирование аудиотегов и обложек • LGPL 2.1</string>
     <string name="support_ton_subtitle">Нажмите, чтобы скопировать адрес TON-кошелька</string>
     <string name="support_usdt_trc20_subtitle">Нажмите, чтобы скопировать адрес в сети TRON</string>
-
+    <string name="settings_app_icon">Иконка приложения</string>
+    <string name="app_icon_dark">Тёмная</string>
+    <string name="app_icon_light">Светлая</string>
+    <string name="app_icon_hint">Обновление иконки на рабочем столе может занять пару секунд.</string>
+    <string name="nav_style_title">Стиль навигации</string>
+    <string name="nav_style_capsule">Капсула</string>
+    <string name="nav_style_bottom_bar">Нижний таб-бар</string>
+    <string name="nav_style_drawer">Боковое меню</string>
+    <string name="menu">Меню</string>
+    <string name="accent_color_title">Акцентный цвет</string>
+    <string name="dynamic_colors_title">Динамические цвета (Material You)</string>
+    <string name="dynamic_colors_subtitle">Подстраивать цвета под обои устройства</string>
+    <string name="accent_monochrome">Монохром</string>
+    <string name="accent_ocean">Океан</string>
+    <string name="accent_emerald">Изумруд</string>
+    <string name="accent_violet">Фиолетовый</string>
+    <string name="accent_coral">Коралловый</string>
+    <string name="accent_amber">Янтарный</string>
+    <string name="accent_mint">Мятный</string>
+    <string name="accent_sakura">Сакура</string>
+    <string name="accent_indigo">Индиго</string>
+    <string name="accent_olive">Оливковый</string>
+    <string name="accent_terracotta">Терракотовый</string>
+    <string name="accent_slate">Графитовый</string>
+    <string name="sleep_timer">Таймер сна</string>
+    <string name="sleep_timer_off">Выключить таймер</string>
+    <string name="sleep_timer_minutes">%d мин</string>
+    <string name="sleep_timer_started">Таймер сна установлен на %d мин</string>
+    <string name="sleep_timer_canceled">Таймер сна отключён</string>
+    <string name="more_options">Ещё</string>
+    <string name="add_to_favorites">Добавить в избранное</string>
+    <string name="remove_from_favorites">Удалить из избранного</string>
+    <string name="library_shaped_placeholders">Фигурные заглушки обложек</string>
+    <string name="library_shaped_placeholders_subtitle">Вместо ноты показывать разные формы (сердце, клевер, сквиркл и др.)</string>
+    <string name="settings_section_files">Файлы</string>
+    <string name="settings_files_library">Медиатека</string>
+    <string name="min_duration_filter_title">Фильтр коротких аудиозаписей</string>
+    <string name="min_duration_filter_subtitle">Скрывать короткие звуки и голосовые сообщения</string>
+    <string name="duration_filter_off">Не скрывать</string>
+    <string name="duration_filter_15s">Короче 15 секунд</string>
+    <string name="duration_filter_30s">Короче 30 секунд</string>
+    <string name="duration_filter_60s">Короче 60 секунд</string>
+    <string name="music_folders_title">Папки с музыкой</string>
+    <string name="folder_mode_all">Все папки на устройстве</string>
+    <string name="folder_mode_whitelist">Белый список (только выбранные)</string>
+    <string name="folder_mode_blacklist">Чёрный список (кроме выбранных)</string>
+    <string name="select_folders_count">Выбрано папок: %1$d</string>
+    <string name="no_folders_found">Папки с аудиофайлами не найдены</string>
+    <string name="settings_section_sound">Звук и воспроизведение</string>
+    <string name="notif_system_permission_title">Системное разрешение</string>
+    <string name="notif_permission_allowed">Разрешено</string>
+    <string name="notif_permission_denied">Отключено</string>
+    <string name="notif_btn_repeat_title">Кнопка повтора в шторке</string>
+    <string name="notif_btn_repeat_subtitle">Переключать режим повтора трека из уведомления</string>
+    <string name="notif_btn_shuffle_title">Кнопка перемешивания в шторке</string>
+    <string name="notif_btn_shuffle_subtitle">Включать и выключать случайный порядок из уведомления</string>
+    <string name="notif_btn_close_title">Кнопка закрытия плеера</string>
+    <string name="notif_btn_close_subtitle">Остановить воспроизведение и убрать плеер из шторки</string>
+    <string name="notif_show_artwork_title">Обложка на экране блокировки и в шторке</string>
+    <string name="notif_show_artwork_subtitle">Передавать обложку трека в системный медиаплеер</string>
+    <string name="notif_hide_on_pause_title">Скрывать на паузе</string>
+    <string name="notif_hide_on_pause_subtitle">Убирать уведомление из шторки при остановке воспроизведения</string>
+    <string name="support_ozon_title">Поддержать через Ozon Банк</string>
+    <string name="support_ozon_subtitle">Поддержать приложение через Ozon Банк без идей</string>
+    <string name="notif_action_button_title">Дополнительная кнопка в уведомлении</string>
+    <string name="notif_action_repeat">Повтор трека</string>
+    <string name="notif_action_shuffle">Перемешивание</string>
+    <string name="notif_action_close">Закрыть плеер</string>
+    <string name="playlist_shaped_placeholders">Фигурные заглушки обложек</string>
+    <string name="playlist_shaped_placeholders_subtitle">Вместо ноты у плейлистов без обложки показывать разные формы</string>
+    <string name="support_section_idea">Предложить идею</string>
+    <string name="support_write_email_title">Написать письмо</string>
+    <string name="support_write_email_subtitle">Будет открыт поддерживаемый устройством клиент для отправки письма на адрес разработчика</string>
+    <string name="support_email_subject">Идея для gplayeraudio</string>
+    <string name="error_no_email_app">Почтовый клиент не найден</string>
+    <string name="settings_headset_bluetooth">Гарнитура и Bluetooth</string>
+    <string name="headset_pause_on_disconnect_title">Пауза при отключении</string>
+    <string name="headset_pause_on_disconnect_subtitle">Останавливать воспроизведение при отключении наушников или Bluetooth-устройства</string>
+    <string name="headset_resume_on_connect_title">Автостарт при подключении</string>
+    <string name="headset_resume_on_connect_subtitle">Автоматически продолжать воспроизведение при подключении гарнитуры</string>
+    <string name="discard_changes_message">Есть несохранённые изменения. Выйти без сохранения?</string>
+    <string name="discard">Выйти</string>
+    <string name="keep_editing">Остаться</string>
 </resources>

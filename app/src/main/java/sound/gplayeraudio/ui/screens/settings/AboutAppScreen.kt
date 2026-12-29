@@ -1,7 +1,12 @@
 package sound.gplayeraudio.ui.screens.settings
 
+import android.annotation.SuppressLint
 import android.util.Log
 import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +26,6 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +42,7 @@ import sound.gplayeraudio.R
 import sound.gplayeraudio.model.AppLanguage
 import sound.gplayeraudio.ui.theme.appString
 import androidx.compose.material.icons.rounded.Language
-@OptIn(ExperimentalMaterial3Api::class)
+@SuppressLint("FrequentlyChangingValue")
 @Composable
 fun AboutAppScreen(
     currentLanguage: AppLanguage = AppLanguage.RUSSIAN,
@@ -50,6 +54,7 @@ fun AboutAppScreen(
     }
     val openLinkError = appString(R.string.error_open_link)
 
+
     val scrollState = rememberScrollState()
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
@@ -58,7 +63,10 @@ fun AboutAppScreen(
     val headerContentColor = MaterialTheme.colorScheme.onPrimary
     val bottomBgColor = MaterialTheme.colorScheme.background
 
-    val scrollProgress = (scrollState.value / 400f).coerceIn(0f, 1f)
+    val scrollProgress by remember {
+        derivedStateOf { (scrollState.value / 400f).coerceIn(0f, 1f) }
+    }
+
     val topBarTitleAlpha = ((scrollProgress - 0.55f) / 0.45f).coerceIn(0f, 1f)
     val logoAlpha = (1f - scrollProgress * 1.3f).coerceIn(0f, 1f)
 
@@ -283,8 +291,13 @@ fun AboutAppScreen(
                 onClick = { openLink("https://gplayeraudio.apk.com/") }
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(
+                modifier = Modifier.height(
+                    32.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                )
+            )
         }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()

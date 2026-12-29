@@ -1,5 +1,6 @@
 package sound.gplayeraudio.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -11,89 +12,85 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.MediaController
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import sound.gplayeraudio.MusicFolderInfo
+import sound.gplayeraudio.R
+import sound.gplayeraudio.audio.PlaybackManager
+import sound.gplayeraudio.data.AppSettings
+import sound.gplayeraudio.data.SettingsRepository
 import sound.gplayeraudio.model.*
+import sound.gplayeraudio.ui.components.AppNavigationDrawerSheet
+import sound.gplayeraudio.ui.components.ClassicBottomNavBar
 import sound.gplayeraudio.ui.components.FloatingBottomIsland
 import sound.gplayeraudio.ui.components.MiniPlayerBar
 import sound.gplayeraudio.ui.screens.library.MediaLibraryScreen
-import sound.gplayeraudio.ui.screens.playlists.PlaylistsScreen
+import sound.gplayeraudio.ui.screens.playlist.PlaylistsScreen
 import sound.gplayeraudio.ui.screens.settings.*
+import sound.gplayeraudio.ui.theme.appString
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
+private enum class SettingsSubScreen {
+    THEME,
+    LANGUAGE,
+    ABOUT,
+    SUPPORT,
+    LIBRARY_APPEARANCE,
+    PLAYLISTS_APPEARANCE,
+    PLAYER_APPEARANCE,
+    MINI_PLAYER_APPEARANCE,
+    NAVIGATION_APPEARANCE,
+    APP_ICON,
+    FILES_LIBRARY,
+    EQUALIZER,
+    HEADSET_BLUETOOTH,
+    NOTIFICATIONS
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainContainerScreen(
+    settings: AppSettings,
     selectedTab: MainTab,
     hasPermission: Boolean = true,
     onRequestPermissionAgain: () -> Unit = {},
-    coverShape: CoverShape,
-    onCoverShapeChanged: (CoverShape) -> Unit,
-    rotatePlayerCover: Boolean,
-    onRotatePlayerCoverChanged: (Boolean) -> Unit,
-    playerMarquee: Boolean,
-    onPlayerMarqueeChanged: (Boolean) -> Unit,
-    showPlayerLyricsButton: Boolean,
-    onShowPlayerLyricsButtonChanged: (Boolean) -> Unit,
-    showPlayerQueueButton: Boolean,
-    onShowPlayerQueueButtonChanged: (Boolean) -> Unit,
-    framedPlayerControls: Boolean,
-    onFramedPlayerControlsChanged: (Boolean) -> Unit,
-    framedPlayerGrayFill: Boolean,
-    onFramedPlayerGrayFillChanged: (Boolean) -> Unit,
-    playerSliderStyle: PlayerSliderStyle,
-    onPlayerSliderStyleChanged: (PlayerSliderStyle) -> Unit,
     onTabSelected: (MainTab) -> Unit,
     tracks: List<AudioTrack>,
     allTracks: List<AudioTrack> = tracks,
     listState: LazyListState,
     gridState: LazyGridState,
-    isGridView: Boolean,
-    onViewTypeChanged: (Boolean) -> Unit,
     onTrackSelected: (AudioTrack) -> Unit,
     onPlayPlaylistTracks: (List<AudioTrack>, Int) -> Unit,
-    appLanguage: AppLanguage,
-    onAppLanguageChanged: (AppLanguage) -> Unit,
-    themeMode: AppThemeMode,
-    onThemeModeChanged: (AppThemeMode) -> Unit,
-    hideNavOnScroll: Boolean,
-    onHideNavOnScrollChanged: (Boolean) -> Unit,
-    hidePlayerOnScroll: Boolean,
-    onHidePlayerOnScrollChanged: (Boolean) -> Unit,
-    navScale: Float,
-    onNavScaleChanged: (Float) -> Unit,
-    showNavLabels: Boolean,
-    onShowNavLabelsChanged: (Boolean) -> Unit,
-    navSpringBounce: Boolean,
-    onNavSpringBounceChanged: (Boolean) -> Unit,
-    showNavSearchButton: Boolean,
-    onShowNavSearchButtonChanged: (Boolean) -> Unit,
-    showTrackCovers: Boolean,
-    onShowTrackCoversChanged: (Boolean) -> Unit,
-    showSearchButton: Boolean,
-    onShowSearchButtonChanged: (Boolean) -> Unit,
     searchQuery: String,
     onSearchQueryChanged: (String) -> Unit,
-    showRefreshButton: Boolean,
-    onShowRefreshButtonChanged: (Boolean) -> Unit,
-    autoRefreshLibrary: Boolean,
-    onAutoRefreshLibraryChanged: (Boolean) -> Unit,
     isRefreshing: Boolean,
     onRefreshLibrary: () -> Unit,
-    currentSortOrder: TrackSortOrder,
     onSortOrderChanged: (TrackSortOrder) -> Unit,
-    activeTrackClickAction: ActiveTrackClickAction,
-    onActiveTrackClickActionChanged: (ActiveTrackClickAction) -> Unit,
     activeTrack: AudioTrack?,
     isPlaying: Boolean,
     onTogglePlayPause: () -> Unit,
@@ -102,51 +99,46 @@ fun MainContainerScreen(
     onNextTrack: () -> Unit,
     onPreviousTrack: () -> Unit,
     mediaController: MediaController?,
-    showMiniProgress: Boolean,
-    onShowMiniProgressChanged: (Boolean) -> Unit,
-    miniMarquee: Boolean,
-    onMiniMarqueeChanged: (Boolean) -> Unit,
-    miniTrackAnim: Boolean,
-    onMiniTrackAnimChanged: (Boolean) -> Unit,
-    showMiniSkipButtons: Boolean,
-    onShowMiniSkipButtonsChanged: (Boolean) -> Unit,
-    miniPlayerScale: Float,
-    onMiniPlayerScaleChanged: (Float) -> Unit,
-    isPlaylistsGridView: Boolean = false,
-    onPlaylistsViewTypeChanged: (Boolean) -> Unit = {},
-    addPlaylistButtonInHeader: Boolean = false,
-    onAddPlaylistButtonInHeaderChanged: (Boolean) -> Unit = {},
-    playlistActiveTrackClickAction: ActiveTrackClickAction = ActiveTrackClickAction.PAUSE_RESUME,
-    onPlaylistActiveTrackClickActionChanged: (ActiveTrackClickAction) -> Unit = {},
-    hideAutoPlaylists: Boolean = false,
-    onHideAutoPlaylistsChanged: (Boolean) -> Unit = {},
+    availableFolders: List<MusicFolderInfo> = emptyList(),
 ) {
+    var isSearchActive by rememberSaveable { mutableStateOf(false) }
+    var subScreenStack by rememberSaveable { mutableStateOf(emptyList<SettingsSubScreen>()) }
+    val currentSubScreen = subScreenStack.lastOrNull()
+    val isAnySubScreenOpen = subScreenStack.isNotEmpty()
 
-    var isThemeScreenOpen by remember { mutableStateOf(false) }
-    var isLanguageScreenOpen by remember { mutableStateOf(false) }
-    var isAboutScreenOpen by remember { mutableStateOf(false) }
-    var isSupportScreenOpen by remember { mutableStateOf(false) }
-    var isLibraryAppearanceOpen by remember { mutableStateOf(false) }
-    var isPlaylistsAppearanceOpen by remember { mutableStateOf(false) }
-    var isPlayerAppearanceOpen by remember { mutableStateOf(false) }
-    var isMiniPlayerAppearanceOpen by remember { mutableStateOf(false) }
-    var isNavigationAppearanceOpen by remember { mutableStateOf(false) }
-    var isEqualizerScreenOpen by remember { mutableStateOf(false) }
-    var isSearchActive by remember { mutableStateOf(false) }
+    val openSubScreen: (SettingsSubScreen) -> Unit = { screen ->
+        if (currentSubScreen != screen) {
+            subScreenStack = subScreenStack + screen
+        }
+    }
+    val closeTopSubScreen: () -> Unit = {
+        if (subScreenStack.isNotEmpty()) {
+            subScreenStack = subScreenStack.dropLast(1)
+        }
+    }
 
-    val isAnySubScreenOpen = isThemeScreenOpen ||
-            isLanguageScreenOpen ||
-            isAboutScreenOpen ||
-            isSupportScreenOpen ||
-            isLibraryAppearanceOpen ||
-            isPlaylistsAppearanceOpen ||
-            isPlayerAppearanceOpen ||
-            isMiniPlayerAppearanceOpen ||
-            isNavigationAppearanceOpen ||
-            isEqualizerScreenOpen
 
-    LaunchedEffect(showSearchButton, showNavSearchButton) {
-        if (!showSearchButton && !showNavSearchButton && isSearchActive) {
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
+
+    LaunchedEffect(settings.navigationStyle, isAnySubScreenOpen) {
+        if ((settings.navigationStyle != NavigationStyle.DRAWER || isAnySubScreenOpen) && drawerState.isOpen) {
+            drawerState.close()
+        }
+    }
+
+    BackHandler(enabled = drawerState.isOpen || isAnySubScreenOpen) {
+        if (drawerState.isOpen) {
+            drawerScope.launch { drawerState.close() }
+        } else {
+            closeTopSubScreen()
+        }
+    }
+
+
+
+    LaunchedEffect(settings.showSearchButton, settings.showNavSearchButton) {
+        if (!settings.showSearchButton && !settings.showNavSearchButton && isSearchActive) {
             isSearchActive = false
             onSearchQueryChanged("")
         }
@@ -155,390 +147,559 @@ fun MainContainerScreen(
     val settingsScrollState = rememberScrollState()
     var isScrollingDown by remember { mutableStateOf(false) }
     var isPlaylistsScrollingDown by remember { mutableStateOf(false) }
-
-    val scrollPosition by remember(selectedTab, isGridView, gridState, listState, settingsScrollState) {
-        derivedStateOf {
-            when (selectedTab) {
-                MainTab.LIBRARY -> {
-                    if (isGridView) {
-                        gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
-                    } else {
-                        listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-                    }
-                }
-                MainTab.PLAYLISTS -> 0 to 0
-                MainTab.SETTINGS -> {
-                    0 to settingsScrollState.value
-                }
-            }
-        }
-    }
-    val (currentIndex, currentOffset) = scrollPosition
-
-    var prevTab by remember { mutableStateOf(selectedTab) }
-    var prevIndex by remember { mutableIntStateOf(currentIndex) }
-    var prevOffset by remember { mutableIntStateOf(currentOffset) }
+    var isAtTop by remember { mutableStateOf(true) }
     var miniProgress by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(isPlaying, activeTrack?.id, showMiniProgress, mediaController) {
-        if (!showMiniProgress || activeTrack == null) {
+    LaunchedEffect(isPlaying, activeTrack?.id, settings.showMiniProgress, mediaController) {
+        if (!settings.showMiniProgress || activeTrack == null) {
             miniProgress = 0f
             return@LaunchedEffect
         }
         while (true) {
             mediaController?.let { controller ->
-                val dur = controller.duration.takeIf { it > 0 } ?: activeTrack.duration
-                if (dur > 0) {
-                    miniProgress = (controller.currentPosition.toFloat() / dur).coerceIn(0f, 1f)
+                runCatching {
+                    val dur = controller.duration.takeIf { it > 0 } ?: activeTrack.duration
+                    if (dur > 0) {
+                        miniProgress = (controller.currentPosition.toFloat() / dur).coerceIn(0f, 1f)
+                    }
                 }
             }
             if (!isPlaying) break
-            delay(300)
+            delay(300.milliseconds)
         }
     }
 
-    LaunchedEffect(currentIndex, currentOffset, selectedTab) {
-        if (selectedTab != prevTab) {
-            isScrollingDown = false
-            isPlaylistsScrollingDown = false
-            if (selectedTab != MainTab.LIBRARY && isSearchActive) {
-                isSearchActive = false
-                onSearchQueryChanged("")
-            }
-            prevTab = selectedTab
-            prevIndex = currentIndex
-            prevOffset = currentOffset
+
+    LaunchedEffect(selectedTab, settings.isGridView, gridState, listState, settingsScrollState) {
+        var prevIndex = 0
+        var prevOffset = 0
+        var isFirstEmission = true
+
+        isScrollingDown = false
+        isPlaylistsScrollingDown = false
+        if (selectedTab != MainTab.LIBRARY && isSearchActive) {
+            isSearchActive = false
+            onSearchQueryChanged("")
+        }
+
+        if (selectedTab == MainTab.PLAYLISTS) {
+            isAtTop = false
             return@LaunchedEffect
         }
-        if (selectedTab == MainTab.PLAYLISTS) return@LaunchedEffect
 
-        if (currentIndex != prevIndex) {
-            isScrollingDown = currentIndex > prevIndex
-        } else if (currentOffset != prevOffset) {
-            if (abs(currentOffset - prevOffset) > 10) {
-                isScrollingDown = currentOffset > prevOffset
+        snapshotFlow {
+            when (selectedTab) {
+                MainTab.LIBRARY -> {
+                    if (settings.isGridView) {
+                        gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+                    } else {
+                        listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                    }
+                }
+                MainTab.SETTINGS -> 0 to settingsScrollState.value
+                MainTab.PLAYLISTS -> 0 to 0
             }
         }
-        prevIndex = currentIndex
-        prevOffset = currentOffset
+            .distinctUntilChanged()
+            .collect { [currentIndex, currentOffset] ->
+                isAtTop = currentIndex == 0 && currentOffset == 0
+                if (isFirstEmission) {
+                    isFirstEmission = false
+                    prevIndex = currentIndex
+                    prevOffset = currentOffset
+                    return@collect
+                }
+                if (currentIndex != prevIndex) {
+                    isScrollingDown = currentIndex > prevIndex
+                } else if (abs(currentOffset - prevOffset) > 10) {
+                    isScrollingDown = currentOffset > prevOffset
+                }
+                prevIndex = currentIndex
+                prevOffset = currentOffset
+            }
     }
-
-    val isAtTop = selectedTab != MainTab.PLAYLISTS && currentIndex == 0 && currentOffset == 0
     val effectiveScrollingDown = if (selectedTab == MainTab.PLAYLISTS) {
         isPlaylistsScrollingDown
     } else {
         isScrollingDown && !isAtTop
     }
-    val shouldHideNav = isAnySubScreenOpen || (hideNavOnScroll && effectiveScrollingDown)
-    val shouldHidePlayer = isAnySubScreenOpen || (hidePlayerOnScroll && effectiveScrollingDown)
-
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        AnimatedContent(
-            targetState = selectedTab,
-            transitionSpec = {
-                if (targetState.ordinal > initialState.ordinal) {
-                    (slideInHorizontally(animationSpec = tween(250)) { width -> width / 3 } + fadeIn(tween(250)))
-                        .togetherWith(slideOutHorizontally(animationSpec = tween(250)) { width -> -width / 3 } + fadeOut(tween(200)))
-                } else {
-                    (slideInHorizontally(animationSpec = tween(250)) { width -> -width / 3 } + fadeIn(tween(250)))
-                        .togetherWith(slideOutHorizontally(animationSpec = tween(250)) { width -> width / 3 } + fadeOut(tween(200)))
-                }
-            },
-            label = "TabTransitionAnimation"
-        ) { currentTab ->
-            when (currentTab) {
-                MainTab.LIBRARY -> {
-                    MediaLibraryScreen(
-                        tracks = tracks,
-                        activeTrack = activeTrack,
-                        hasPermission = hasPermission,
-                        listState = listState,
-                        gridState = gridState,
-                        isGridView = isGridView,
-                        showTrackCovers = showTrackCovers,
-                        showSearchButton = showSearchButton,
-                        isSearchActive = isSearchActive,
-                        onSearchActiveChanged = { isSearchActive = it },
-                        searchQuery = searchQuery,
-                        onSearchQueryChanged = onSearchQueryChanged,
-                        showRefreshButton = showRefreshButton,
-                        isRefreshing = isRefreshing,
-                        onRefreshClick = onRefreshLibrary,
-                        currentSortOrder = currentSortOrder,
-                        onSortOrderChanged = onSortOrderChanged,
-                        onViewTypeChanged = onViewTypeChanged,
-                        onTrackSelected = onTrackSelected,
-                        onRequestPermissionAgain = onRequestPermissionAgain
-                    )
-                }
-                MainTab.PLAYLISTS -> {
-                    PlaylistsScreen(
-                        allTracks = allTracks,
-                        activeTrack = activeTrack,
-                        showTrackCovers = showTrackCovers,
-                        hasMiniPlayer = activeTrack != null && !shouldHidePlayer,
-                        appLanguage = appLanguage,
-                        isGridView = isPlaylistsGridView,
-                        hideAutoPlaylists = hideAutoPlaylists,
-                        onViewTypeChanged = onPlaylistsViewTypeChanged,
-                        addPlaylistButtonInHeader = addPlaylistButtonInHeader,
-                        onPlayTracksList = onPlayPlaylistTracks,
-                        onScrollDirectionChanged = { scrollingDown ->
-                            isPlaylistsScrollingDown = scrollingDown
-                        }
-                    )
-                }
-
-                MainTab.SETTINGS -> {
-                    SettingsScreen(
-                        currentTheme = themeMode,
-                        currentLanguage = appLanguage,
-                        onOpenThemeSettings = { isThemeScreenOpen = true },
-                        onOpenLanguageSettings = { isLanguageScreenOpen = true },
-                        onOpenPlayerAppearance = { isPlayerAppearanceOpen = true },
-                        onOpenNavigationAppearance = { isNavigationAppearanceOpen = true },
-                        onOpenEqualizer = { isEqualizerScreenOpen = true },
-                        onOpenMiniPlayerAppearance = { isMiniPlayerAppearanceOpen = true },
-                        onOpenLibraryAppearance = { isLibraryAppearanceOpen = true },
-                        onOpenAbout = { isAboutScreenOpen = true },
-                        scrollState = settingsScrollState,
-                        onOpenPlaylistsAppearance = { isPlaylistsAppearanceOpen = true },
-                    )
-                }
-            }
+    val shouldHideNav = isAnySubScreenOpen ||
+            settings.navigationStyle == NavigationStyle.DRAWER ||
+            (settings.hideNavOnScroll && effectiveScrollingDown)
+    val shouldHidePlayer = isAnySubScreenOpen || (settings.hidePlayerOnScroll && effectiveScrollingDown)
+    val openDrawerCallback: (() -> Unit)? = if (settings.navigationStyle == NavigationStyle.DRAWER) {
+        { drawerScope.launch { drawerState.open() } }
+    } else {
+        null
+    }
+    val handleTabSwitch: (MainTab) -> Unit = { targetTab ->
+        if (targetTab != MainTab.LIBRARY && isSearchActive) {
+            isSearchActive = false
+            onSearchQueryChanged("")
         }
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            AnimatedVisibility(
-                visible = activeTrack != null && !shouldHidePlayer,
-                enter = slideInVertically(animationSpec = tween(250)) { it * 2 } + fadeIn(tween(200)),
-                exit = slideOutVertically(animationSpec = tween(250)) { it * 2 } + fadeOut(tween(200))
-            ) {
-                if (activeTrack != null) {
-                    MiniPlayerBar(
-                        track = activeTrack,
-                        isPlaying = isPlaying,
-                        progress = miniProgress,
-                        showProgress = showMiniProgress,
-                        useMarquee = miniMarquee,
-                        animateTrackChange = miniTrackAnim,
-                        showSkipButtons = showMiniSkipButtons,
-                        scale = miniPlayerScale,
-                        showCover = showTrackCovers,
-                        onTogglePlayPause = onTogglePlayPause,
-                        onClick = onExpandPlayer,
-                        onDismiss = onDismissPlayer,
-                        onNext = onNextTrack,
-                        onPrevious = onPreviousTrack
-                    )
-                }
-            }
-            AnimatedVisibility(
-                visible = !shouldHideNav,
-                enter = slideInVertically(animationSpec = tween(250)) { it * 2 } + fadeIn(tween(200)),
-                exit = slideOutVertically(animationSpec = tween(250)) { it * 2 } + fadeOut(tween(200))
-            ) {
-                FloatingBottomIsland(
+        onTabSelected(targetTab)
+    }
+    val handleNavSearchToggle: () -> Unit = {
+        if (selectedTab != MainTab.LIBRARY) {
+            onTabSelected(MainTab.LIBRARY)
+            isSearchActive = true
+        } else {
+            val nextState = !isSearchActive
+            isSearchActive = nextState
+            if (!nextState) onSearchQueryChanged("")
+        }
+    }
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = settings.navigationStyle == NavigationStyle.DRAWER && !isAnySubScreenOpen,
+        drawerContent = {
+            if (settings.navigationStyle == NavigationStyle.DRAWER) {
+                AppNavigationDrawerSheet(
                     selectedTab = selectedTab,
                     onTabSelected = { targetTab ->
-                        if (targetTab != MainTab.LIBRARY && isSearchActive) {
-                            isSearchActive = false
-                            onSearchQueryChanged("")
-                        }
-                        onTabSelected(targetTab)
+                        drawerScope.launch { drawerState.close() }
+                        handleTabSwitch(targetTab)
                     },
-                    scale = navScale,
-                    showLabels = showNavLabels,
-                    springBounce = navSpringBounce,
-                    showSearchButton = showNavSearchButton,
+                    showSearchItem = settings.showNavSearchButton,
                     isSearchActive = isSearchActive && selectedTab == MainTab.LIBRARY,
                     onSearchClick = {
-                        if (selectedTab != MainTab.LIBRARY) {
-                            onTabSelected(MainTab.LIBRARY)
-                            isSearchActive = true
-                        } else {
-                            val nextState = !isSearchActive
-                            isSearchActive = nextState
-                            if (!nextState) onSearchQueryChanged("")
-                        }
+                        drawerScope.launch { drawerState.close() }
+                        handleNavSearchToggle()
                     }
                 )
             }
         }
-        AnimatedVisibility(
-            visible = isThemeScreenOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
         ) {
-            ThemeSelectionScreen(
-                currentTheme = themeMode,
-                onThemeSelected = { onThemeModeChanged(it) },
-                onBack = { isThemeScreenOpen = false }
-            )
-        }
-        AnimatedVisibility(
-            visible = isLibraryAppearanceOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            LibraryAppearanceScreen(
-                showTrackCovers = showTrackCovers,
-                onShowTrackCoversChanged = onShowTrackCoversChanged,
-                showSearchButton = showSearchButton,
-                onShowSearchButtonChanged = onShowSearchButtonChanged,
-                showRefreshButton = showRefreshButton,
-                onShowRefreshButtonChanged = onShowRefreshButtonChanged,
-                autoRefreshLibrary = autoRefreshLibrary,
-                onAutoRefreshLibraryChanged = onAutoRefreshLibraryChanged,
-                activeTrackClickAction = activeTrackClickAction,
-                onActiveTrackClickActionChanged = onActiveTrackClickActionChanged,
-                appLanguage = appLanguage,
-                onBack = { isLibraryAppearanceOpen = false }
-            )
-        }
-        AnimatedVisibility(
-            visible = isPlaylistsAppearanceOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            PlaylistsAppearanceScreen(
-                addPlaylistButtonInHeader = addPlaylistButtonInHeader,
-                onAddPlaylistButtonInHeaderChanged = onAddPlaylistButtonInHeaderChanged,
-                hideAutoPlaylists = hideAutoPlaylists,
-                onHideAutoPlaylistsChanged = onHideAutoPlaylistsChanged,
-                activeTrackClickAction = playlistActiveTrackClickAction,
-                onActiveTrackClickActionChanged = onPlaylistActiveTrackClickActionChanged,
-                onBack = { isPlaylistsAppearanceOpen = false }
-            )
-        }
-        AnimatedVisibility(
-            visible = isMiniPlayerAppearanceOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            MiniPlayerAppearanceScreen(
-                hidePlayerOnScroll = hidePlayerOnScroll,
-                onHidePlayerOnScrollChanged = onHidePlayerOnScrollChanged,
-                showProgress = showMiniProgress,
-                onShowProgressChanged = onShowMiniProgressChanged,
-                useMarquee = miniMarquee,
-                onUseMarqueeChanged = onMiniMarqueeChanged,
-                animateTrackChange = miniTrackAnim,
-                onAnimateTrackChangeChanged = onMiniTrackAnimChanged,
-                showSkipButtons = showMiniSkipButtons,
-                onShowSkipButtonsChanged = onShowMiniSkipButtonsChanged,
-                scale = miniPlayerScale,
-                onScaleChanged = onMiniPlayerScaleChanged,
-                onBack = { isMiniPlayerAppearanceOpen = false }
-            )
-        }
-        AnimatedVisibility(
-            visible = isPlayerAppearanceOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            PlayerAppearanceScreen(
-                currentStyle = playerSliderStyle,
-                onStyleSelected = onPlayerSliderStyleChanged,
-                currentShape = coverShape,
-                onShapeSelected = onCoverShapeChanged,
-                rotateCover = rotatePlayerCover,
-                onRotateCoverChanged = onRotatePlayerCoverChanged,
-                useMarquee = playerMarquee,
-                onUseMarqueeChanged = onPlayerMarqueeChanged,
-                showLyricsButton = showPlayerLyricsButton,
-                onShowLyricsButtonChanged = onShowPlayerLyricsButtonChanged,
-                showQueueButton = showPlayerQueueButton,
-                onShowQueueButtonChanged = onShowPlayerQueueButtonChanged,
-                framedControls = framedPlayerControls,
-                onFramedControlsChanged = onFramedPlayerControlsChanged,
-                framedGrayFill = framedPlayerGrayFill,
-                onFramedGrayFillChanged = onFramedPlayerGrayFillChanged,
-                appLanguage = appLanguage,
-                onBack = { isPlayerAppearanceOpen = false }
-            )
-        }
-        AnimatedVisibility(
-            visible = isNavigationAppearanceOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            NavigationAppearanceScreen(
-                hideNavOnScroll = hideNavOnScroll,
-                onHideNavOnScrollChanged = onHideNavOnScrollChanged,
-                navScale = navScale,
-                onNavScaleChanged = onNavScaleChanged,
-                showNavLabels = showNavLabels,
-                onShowNavLabelsChanged = onShowNavLabelsChanged,
-                springBounce = navSpringBounce,
-                onSpringBounceChanged = onNavSpringBounceChanged,
-                showNavSearchButton = showNavSearchButton,
-                onShowNavSearchButtonChanged = onShowNavSearchButtonChanged,
-                appLanguage = appLanguage,
-                onBack = { isNavigationAppearanceOpen = false }
-            )
-        }
-        AnimatedVisibility(
-            visible = isEqualizerScreenOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            EqualizerScreen(
-                appLanguage = appLanguage,
-                onBack = { isEqualizerScreenOpen = false }
-            )
-        }
-        AnimatedVisibility(
-            visible = isLanguageScreenOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            LanguageSelectionScreen(
-                currentLanguage = appLanguage,
-                onLanguageSelected = { onAppLanguageChanged(it) },
-                onBack = { isLanguageScreenOpen = false }
-            )
-        }
-        AnimatedVisibility(
-            visible = isAboutScreenOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            AboutAppScreen(
-                currentLanguage = appLanguage,
-                onBack = { isAboutScreenOpen = false },
-                onOpenSupport = { isSupportScreenOpen = true }
-            )
-        }
-        AnimatedVisibility(
-            visible = isSupportScreenOpen,
-            enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
-            exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            SupportScreen(
-                onBack = { isSupportScreenOpen = false }
-            )
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    if (targetState.ordinal > initialState.ordinal) {
+                        (slideInHorizontally(animationSpec = tween(250)) { width -> width / 3 } + fadeIn(tween(250)))
+                            .togetherWith(slideOutHorizontally(animationSpec = tween(250)) { width -> -width / 3 } + fadeOut(tween(200)))
+                    } else {
+                        (slideInHorizontally(animationSpec = tween(250)) { width -> -width / 3 } + fadeIn(tween(250)))
+                            .togetherWith(slideOutHorizontally(animationSpec = tween(250)) { width -> width / 3 } + fadeOut(tween(200)))
+                    }
+                },
+                label = "TabTransitionAnimation"
+            ) { currentTab ->
+                when (currentTab) {
+                    MainTab.LIBRARY -> {
+                        MediaLibraryScreen(
+                            tracks = tracks,
+                            activeTrack = activeTrack,
+                            hasPermission = hasPermission,
+                            listState = listState,
+                            useShapedPlaceholders = settings.useShapedPlaceholders,
+                            gridState = gridState,
+                            isGridView = settings.isGridView,
+                            showTrackCovers = settings.showTrackCovers,
+                            showSearchButton = settings.showSearchButton,
+                            isSearchActive = isSearchActive,
+                            onSearchActiveChanged = { isSearchActive = it },
+                            searchQuery = searchQuery,
+                            onSearchQueryChanged = onSearchQueryChanged,
+                            showRefreshButton = settings.showRefreshButton,
+                            isRefreshing = isRefreshing,
+                            onRefreshClick = onRefreshLibrary,
+                            currentSortOrder = settings.trackSortOrder,
+                            onSortOrderChanged = onSortOrderChanged,
+                            onViewTypeChanged = SettingsRepository::setIsGridView,
+                            onTrackSelected = onTrackSelected,
+                            onRequestPermissionAgain = onRequestPermissionAgain,
+                            onOpenDrawer = openDrawerCallback
+                        )
+                    }
+                    MainTab.PLAYLISTS -> {
+                        PlaylistsScreen(
+                            allTracks = allTracks,
+                            activeTrack = activeTrack,
+                            showTrackCovers = settings.showTrackCovers,
+                            useShapedPlaceholders = settings.usePlaylistShapedPlaceholders,
+                            hasMiniPlayer = activeTrack != null && !shouldHidePlayer,
+                            appLanguage = settings.appLanguage,
+                            isGridView = settings.isPlaylistsGridView,
+                            hideAutoPlaylists = settings.hideAutoPlaylists,
+                            onViewTypeChanged = SettingsRepository::setIsPlaylistsGridView,
+                            addPlaylistButtonInHeader = settings.addPlaylistButtonInHeader,
+                            onPlayTracksList = onPlayPlaylistTracks,
+                            onScrollDirectionChanged = { scrollingDown ->
+                                isPlaylistsScrollingDown = scrollingDown
+                            },
+                            onOpenDrawer = openDrawerCallback
+                        )
+                    }
+                    MainTab.SETTINGS -> {
+                        SettingsScreen(
+                            currentTheme = settings.themeMode,
+                            currentLanguage = settings.appLanguage,
+                            onOpenThemeSettings = { openSubScreen(SettingsSubScreen.THEME) },
+                            onOpenLanguageSettings = { openSubScreen(SettingsSubScreen.LANGUAGE) },
+                            onOpenPlayerAppearance = { openSubScreen(SettingsSubScreen.PLAYER_APPEARANCE) },
+                            onOpenNavigationAppearance = { openSubScreen(SettingsSubScreen.NAVIGATION_APPEARANCE) },
+                            onOpenEqualizer = { openSubScreen(SettingsSubScreen.EQUALIZER) },
+                            onOpenHeadsetBluetooth = { openSubScreen(SettingsSubScreen.HEADSET_BLUETOOTH) },
+                            onOpenMiniPlayerAppearance = { openSubScreen(SettingsSubScreen.MINI_PLAYER_APPEARANCE) },
+                            onOpenLibraryAppearance = { openSubScreen(SettingsSubScreen.LIBRARY_APPEARANCE) },
+                            onOpenAbout = { openSubScreen(SettingsSubScreen.ABOUT) },
+                            scrollState = settingsScrollState,
+                            onOpenNotifications = { openSubScreen(SettingsSubScreen.NOTIFICATIONS) },
+                            currentAppIcon = settings.appIconType,
+                            onOpenFilesLibrary = { openSubScreen(SettingsSubScreen.FILES_LIBRARY) },
+                            onOpenAppIconSettings = { openSubScreen(SettingsSubScreen.APP_ICON) },
+                            onOpenPlaylistsAppearance = { openSubScreen(SettingsSubScreen.PLAYLISTS_APPEARANCE) },
+                            onOpenDrawer = openDrawerCallback
+                        )
+                    }
+                }
+            }
+            when (settings.navigationStyle) {
+                NavigationStyle.CAPSULE -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AnimatedVisibility(
+                            visible = activeTrack != null && !shouldHidePlayer,
+                            enter = slideInVertically(animationSpec = tween(250)) { it * 2 } + fadeIn(tween(200)),
+                            exit = slideOutVertically(animationSpec = tween(250)) { it * 2 } + fadeOut(tween(200))
+                        ) {
+                            if (activeTrack != null) {
+                                MiniPlayerBar(
+                                    track = activeTrack,
+                                    isPlaying = isPlaying,
+                                    progress = miniProgress,
+                                    showProgress = settings.showMiniProgress,
+                                    useMarquee = settings.miniMarquee,
+                                    animateTrackChange = settings.miniTrackAnim,
+                                    showSkipButtons = settings.showMiniSkipButtons,
+                                    scale = settings.miniPlayerScale,
+                                    showCover = settings.showTrackCovers,
+                                    onTogglePlayPause = onTogglePlayPause,
+                                    onClick = onExpandPlayer,
+                                    onDismiss = onDismissPlayer,
+                                    onNext = onNextTrack,
+                                    onPrevious = onPreviousTrack
+                                )
+                            }
+                        }
+                        AnimatedVisibility(
+                            visible = !shouldHideNav,
+                            enter = slideInVertically(animationSpec = tween(250)) { it * 2 } + fadeIn(tween(200)),
+                            exit = slideOutVertically(animationSpec = tween(250)) { it * 2 } + fadeOut(tween(200))
+                        ) {
+                            FloatingBottomIsland(
+                                selectedTab = selectedTab,
+                                onTabSelected = handleTabSwitch,
+                                scale = settings.navScale,
+                                showLabels = settings.showNavLabels,
+                                springBounce = settings.navSpringBounce,
+                                showSearchButton = settings.showNavSearchButton,
+                                isSearchActive = isSearchActive && selectedTab == MainTab.LIBRARY,
+                                onSearchClick = handleNavSearchToggle,
+                            )
+                        }
+                    }
+                }
+                NavigationStyle.BOTTOM_BAR -> {
+                    val isMiniPlayerVisible = activeTrack != null && !shouldHidePlayer
+                    val isSearchButtonVisible = !shouldHideNav && settings.showNavSearchButton
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        if (isMiniPlayerVisible || isSearchButtonVisible) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp)
+                                    .then(if (shouldHideNav) Modifier.navigationBarsPadding() else Modifier),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = isMiniPlayerVisible,
+                                        enter = slideInVertically(animationSpec = tween(250)) { it * 2 } + fadeIn(tween(200)),
+                                        exit = slideOutVertically(animationSpec = tween(250)) { it * 2 } + fadeOut(tween(200))
+                                    ) {
+                                        if (activeTrack != null) {
+                                            MiniPlayerBar(
+                                                track = activeTrack,
+                                                isPlaying = isPlaying,
+                                                progress = miniProgress,
+                                                showProgress = settings.showMiniProgress,
+                                                useMarquee = settings.miniMarquee,
+                                                animateTrackChange = settings.miniTrackAnim,
+                                                showSkipButtons = settings.showMiniSkipButtons,
+                                                scale = settings.miniPlayerScale,
+                                                showCover = settings.showTrackCovers,
+                                                onTogglePlayPause = onTogglePlayPause,
+                                                onClick = onExpandPlayer,
+                                                onDismiss = onDismissPlayer,
+                                                onNext = onNextTrack,
+                                                onPrevious = onPreviousTrack
+                                            )
+                                        }
+                                    }
+                                }
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = isSearchButtonVisible,
+                                    enter = slideInVertically(animationSpec = tween(250)) { it * 2 } + fadeIn(tween(200)),
+                                    exit = slideOutVertically(animationSpec = tween(250)) { it * 2 } + fadeOut(tween(200))
+                                ) {
+                                    val isSearchHighlighted = isSearchActive && selectedTab == MainTab.LIBRARY
+                                    val searchBg = if (isSearchHighlighted) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    }
+                                    val searchTint = if (isSearchHighlighted) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(end = 20.dp)
+                                            .size(62.dp)
+                                            .shadow(
+                                                elevation = 8.dp,
+                                                shape = RoundedCornerShape(18.dp)
+                                            )
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(searchBg)
+                                            .border(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.surfaceVariant,
+                                                RoundedCornerShape(18.dp)
+                                            )
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = handleNavSearchToggle
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = appString(R.string.search_tracks),
+                                            tint = searchTint,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        AnimatedVisibility(
+                            visible = !shouldHideNav,
+                            enter = slideInVertically(animationSpec = tween(250)) { it } + fadeIn(tween(200)),
+                            exit = slideOutVertically(animationSpec = tween(250)) { it } + fadeOut(tween(200))
+                        ) {
+                            ClassicBottomNavBar(
+                                selectedTab = selectedTab,
+                                onTabSelected = handleTabSwitch,
+                                showLabels = settings.showNavLabels
+                            )
+                        }
+                    }
+                }
+                NavigationStyle.DRAWER -> {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 20.dp)
+                    ) {
+                        AnimatedVisibility(
+                            visible = activeTrack != null && !shouldHidePlayer,
+                            enter = slideInVertically(animationSpec = tween(250)) { it * 2 } + fadeIn(tween(200)),
+                            exit = slideOutVertically(animationSpec = tween(250)) { it * 2 } + fadeOut(tween(200))
+                        ) {
+                            if (activeTrack != null) {
+                                MiniPlayerBar(
+                                    track = activeTrack,
+                                    isPlaying = isPlaying,
+                                    progress = miniProgress,
+                                    showProgress = settings.showMiniProgress,
+                                    useMarquee = settings.miniMarquee,
+                                    animateTrackChange = settings.miniTrackAnim,
+                                    showSkipButtons = settings.showMiniSkipButtons,
+                                    scale = settings.miniPlayerScale,
+                                    showCover = settings.showTrackCovers,
+                                    onTogglePlayPause = onTogglePlayPause,
+                                    onClick = onExpandPlayer,
+                                    onDismiss = onDismissPlayer,
+                                    onNext = onNextTrack,
+                                    onPrevious = onPreviousTrack
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            SettingsSubScreen.entries.forEach { screen ->
+                AnimatedVisibility(
+                    visible = screen in subScreenStack,
+                    enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)),
+                    exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300)),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    when (screen) {
+                        SettingsSubScreen.THEME -> ThemeSelectionScreen(
+                            currentTheme = settings.themeMode,
+                            onThemeSelected = SettingsRepository::setThemeMode,
+                            useDynamicColors = settings.useDynamicColors,
+                            onUseDynamicColorsChanged = SettingsRepository::setUseDynamicColors,
+                            accentPalette = settings.accentPalette,
+                            onAccentPaletteSelected = SettingsRepository::setAccentPalette,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.LIBRARY_APPEARANCE -> LibraryAppearanceScreen(
+                            showTrackCovers = settings.showTrackCovers,
+                            onShowTrackCoversChanged = SettingsRepository::setShowTrackCovers,
+                            showSearchButton = settings.showSearchButton,
+                            onShowSearchButtonChanged = SettingsRepository::setShowSearchButton,
+                            showRefreshButton = settings.showRefreshButton,
+                            onShowRefreshButtonChanged = SettingsRepository::setShowRefreshButton,
+                            autoRefreshLibrary = settings.autoRefreshLibrary,
+                            onAutoRefreshLibraryChanged = SettingsRepository::setAutoRefreshLibrary,
+                            activeTrackClickAction = settings.activeTrackClickAction,
+                            onActiveTrackClickActionChanged = SettingsRepository::setActiveTrackClickAction,
+                            useShapedPlaceholders = settings.useShapedPlaceholders,
+                            onUseShapedPlaceholdersChanged = SettingsRepository::setUseShapedPlaceholders,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.PLAYLISTS_APPEARANCE -> PlaylistsAppearanceScreen(
+                            addPlaylistButtonInHeader = settings.addPlaylistButtonInHeader,
+                            onAddPlaylistButtonInHeaderChanged = SettingsRepository::setAddPlaylistButtonInHeader,
+                            hideAutoPlaylists = settings.hideAutoPlaylists,
+                            useShapedPlaceholders = settings.usePlaylistShapedPlaceholders,
+                            onUseShapedPlaceholdersChanged = SettingsRepository::setUsePlaylistShapedPlaceholders,
+                            onHideAutoPlaylistsChanged = SettingsRepository::setHideAutoPlaylists,
+                            activeTrackClickAction = settings.playlistActiveTrackClickAction,
+                            onActiveTrackClickActionChanged = SettingsRepository::setPlaylistActiveTrackClickAction,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.MINI_PLAYER_APPEARANCE -> MiniPlayerAppearanceScreen(
+                            hidePlayerOnScroll = settings.hidePlayerOnScroll,
+                            onHidePlayerOnScrollChanged = SettingsRepository::setHidePlayerOnScroll,
+                            showProgress = settings.showMiniProgress,
+                            onShowProgressChanged = SettingsRepository::setShowMiniProgress,
+                            useMarquee = settings.miniMarquee,
+                            onUseMarqueeChanged = SettingsRepository::setMiniMarquee,
+                            animateTrackChange = settings.miniTrackAnim,
+                            onAnimateTrackChangeChanged = SettingsRepository::setMiniTrackAnim,
+                            showSkipButtons = settings.showMiniSkipButtons,
+                            onShowSkipButtonsChanged = SettingsRepository::setShowMiniSkipButtons,
+                            scale = settings.miniPlayerScale,
+                            onScaleChanged = SettingsRepository::setMiniPlayerScale,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.PLAYER_APPEARANCE -> PlayerAppearanceScreen(
+                            currentStyle = settings.playerSliderStyle,
+                            onStyleSelected = SettingsRepository::setPlayerSliderStyle,
+                            currentShape = settings.coverShape,
+                            onShapeSelected = SettingsRepository::setCoverShape,
+                            rotateCover = settings.rotatePlayerCover,
+                            onRotateCoverChanged = SettingsRepository::setRotatePlayerCover,
+                            useMarquee = settings.playerMarquee,
+                            onUseMarqueeChanged = SettingsRepository::setPlayerMarquee,
+                            showLyricsButton = settings.showPlayerLyricsButton,
+                            onShowLyricsButtonChanged = SettingsRepository::setShowPlayerLyricsButton,
+                            showQueueButton = settings.showPlayerQueueButton,
+                            onShowQueueButtonChanged = SettingsRepository::setShowPlayerQueueButton,
+                            framedControls = settings.framedPlayerControls,
+                            onFramedControlsChanged = SettingsRepository::setFramedPlayerControls,
+                            framedGrayFill = settings.framedPlayerGrayFill,
+                            onFramedGrayFillChanged = SettingsRepository::setFramedPlayerGrayFill,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.NAVIGATION_APPEARANCE -> NavigationAppearanceScreen(
+                            navigationStyle = settings.navigationStyle,
+                            onNavigationStyleChanged = SettingsRepository::setNavigationStyle,
+                            hideNavOnScroll = settings.hideNavOnScroll,
+                            onHideNavOnScrollChanged = SettingsRepository::setHideNavOnScroll,
+                            navScale = settings.navScale,
+                            onNavScaleChanged = SettingsRepository::setNavScale,
+                            showNavLabels = settings.showNavLabels,
+                            onShowNavLabelsChanged = SettingsRepository::setShowNavLabels,
+                            springBounce = settings.navSpringBounce,
+                            onSpringBounceChanged = SettingsRepository::setNavSpringBounce,
+                            showNavSearchButton = settings.showNavSearchButton,
+                            onShowNavSearchButtonChanged = SettingsRepository::setShowNavSearchButton,
+                            appLanguage = settings.appLanguage,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.APP_ICON -> AppIconSelectionScreen(
+                            currentIcon = settings.appIconType,
+                            onIconSelected = SettingsRepository::setAppIconType,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.EQUALIZER -> EqualizerScreen(
+                            appLanguage = settings.appLanguage,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.HEADSET_BLUETOOTH -> HeadsetBluetoothScreen(
+                            pauseOnDisconnect = settings.pauseOnHeadsetDisconnect,
+                            onPauseOnDisconnectChanged = SettingsRepository::setPauseOnHeadsetDisconnect,
+                            resumeOnConnect = settings.resumeOnHeadsetConnect,
+                            onResumeOnConnectChanged = SettingsRepository::setResumeOnHeadsetConnect,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.NOTIFICATIONS -> NotificationSettingsScreen(
+                            showRepeatButton = settings.showNotifRepeatButton,
+                            onShowRepeatButtonChanged = SettingsRepository::setShowNotifRepeatButton,
+                            showShuffleButton = settings.showNotifShuffleButton,
+                            onShowShuffleButtonChanged = SettingsRepository::setShowNotifShuffleButton,
+                            showCloseButton = settings.showNotifCloseButton,
+                            onShowCloseButtonChanged = SettingsRepository::setShowNotifCloseButton,
+                            showArtwork = settings.showNotificationArtwork,
+                            onShowArtworkChanged = { show ->
+                                SettingsRepository.setShowNotificationArtwork(show)
+                                PlaybackManager.refreshMediaItemsArtwork(show)
+                            },
+                            hideOnPause = settings.hideNotificationOnPause,
+                            onHideOnPauseChanged = SettingsRepository::setHideNotificationOnPause,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.FILES_LIBRARY -> FilesLibraryScreen(
+                            minTrackDuration = settings.minTrackDuration,
+                            onMinTrackDurationChanged = SettingsRepository::setMinTrackDuration,
+                            folderFilterMode = settings.folderFilterMode,
+                            onFolderFilterModeChanged = SettingsRepository::setFolderFilterMode,
+                            availableFolders = availableFolders,
+                            selectedFolderPaths = settings.selectedFolderPaths,
+                            onToggleFolderPath = SettingsRepository::toggleFolderPath,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.LANGUAGE -> LanguageSelectionScreen(
+                            currentLanguage = settings.appLanguage,
+                            onLanguageSelected = SettingsRepository::setAppLanguage,
+                            onBack = closeTopSubScreen
+                        )
+                        SettingsSubScreen.ABOUT -> AboutAppScreen(
+                            currentLanguage = settings.appLanguage,
+                            onBack = closeTopSubScreen,
+                            onOpenSupport = { openSubScreen(SettingsSubScreen.SUPPORT) }
+                        )
+                        SettingsSubScreen.SUPPORT -> SupportScreen(
+                            onBack = closeTopSubScreen
+                        )
+                    }
+                }
+            }
         }
     }
 }
