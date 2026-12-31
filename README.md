@@ -2,6 +2,11 @@
 
 A minimalist, highly customizable local audio player for Android built with **Kotlin**, **Jetpack Compose**, and **AndroidX Media3 (ExoPlayer)**.
 
+* [**gplayeraudio** on RuStore](https://www.rustore.ru/catalog/app/sound.gplayeraudio)
+* [**gplayeraudio** on RuMarket](https://ruplay.market/apps/sound.gplayeraudio.ru) (appId - sound.gplayeraudio.ru)
+* [**gplayeraudio** on APKPure](https://apkpure.com/ru/gplayeraudio-%E2%80%93-offline-music-and-mp3-player/sound.gplayeraudio)
+* [**gplayeraudio** on GitHub -> Releases](https://github.com/proto-gs/gplayeradio/releases/tag/v2.6)
+
 ## Features
 
 - **Monochrome & Adaptive Design:** Clean, high-contrast Light, Dark, and System themes built with Material 3.
