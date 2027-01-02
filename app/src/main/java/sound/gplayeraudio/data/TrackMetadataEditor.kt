@@ -115,7 +115,7 @@ fun loadTrackOverrides(context: Context): Map<Long, TrackOverride> {
             map.also { cachedOverrides = it }
         } catch (e: Exception) {
             Log.e(TAG, "Ошибка чтения track_overrides.json", e)
-            emptyMap()
+            emptyMap<Long, TrackOverride>().also { cachedOverrides = it }
         }
     }
 }
@@ -214,7 +214,7 @@ suspend fun getTrackLyrics(context: Context, track: AudioTrack): String? = withC
     val localLyrics = loadTrackOverrides(context)[track.id]?.customLyrics
     if (!localLyrics.isNullOrBlank()) return@withContext localLyrics
 
-    cachedLyricsEntry?.let { [cachedId, cachedText] ->
+    cachedLyricsEntry?.let { (cachedId, cachedText) ->
         if (cachedId == track.id) return@withContext cachedText
     }
 
@@ -247,7 +247,7 @@ private fun writeOverridesJson(context: Context, overrides: Map<Long, TrackOverr
         tempFile.bufferedWriter().use { out ->
             JsonWriter(out).use { writer ->
                 writer.beginObject()
-                snapshot.forEach { [id, ov] ->
+                snapshot.forEach { (id, ov) ->
                     writer.name(id.toString()).beginObject()
                     writer.name("title").value(ov.title)
                     writer.name("artist").value(ov.artist)
@@ -262,7 +262,6 @@ private fun writeOverridesJson(context: Context, overrides: Map<Long, TrackOverr
         cachedOverrides = snapshot
     }
 }
-
 @SuppressLint("UsableSpace")
 suspend fun writeMetadataToAudioFile(
     context: Context,
@@ -287,12 +286,10 @@ suspend fun writeMetadataToAudioFile(
         if (originalSize <= 0L) {
             return@withContext FileEditResult.Error(context.getString(R.string.error_read_file))
         }
-
         if (context.cacheDir.usableSpace < originalSize * 2) {
             return@withContext FileEditResult.Error(context.getString(R.string.error_write_file))
         }
-
-        backupAudioFile = File(context.cacheDir, "backup_${track.id}_$timestamp.$ext")
+        backupAudioFile = File(context.cacheDir, "backup_${track.id}$timestamp.$ext")
         tempAudioFile.copyTo(backupAudioFile, overwrite = true)
         val audioFile = AudioFileIO.read(tempAudioFile)
         val tag = audioFile.tagOrCreateAndSetDefault
@@ -301,7 +298,7 @@ suspend fun writeMetadataToAudioFile(
         if (removeCover) {
             tag.deleteArtworkField()
         } else if (selectedImageUri != null) {
-            tempCoverFile = File(context.cacheDir, "cover_$timestamp.jpg")
+            tempCoverFile = File(context.cacheDir, "cover$timestamp.jpg")
             if (compressImageToFile(context, selectedImageUri, tempCoverFile)) {
                 val artwork = ArtworkFactory.createArtworkFromFile(tempCoverFile)
                 tag.deleteArtworkField()
@@ -332,7 +329,6 @@ suspend fun writeMetadataToAudioFile(
             }
             context.contentResolver.update(track.uri, values, null, null)
         } catch (_: Exception) {
-
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             getLegacyFilePathFromUri(context, track.uri)?.let { path ->
@@ -342,11 +338,16 @@ suspend fun writeMetadataToAudioFile(
         clearLocalTrackOverrideAfterFileWrite(context, track.id)
         FileEditResult.Success
     } catch (securityException: SecurityException) {
-        val intentSender = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            MediaStore.createWriteRequest(context.contentResolver, listOf(track.uri)).intentSender
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && securityException is RecoverableSecurityException) {
-            securityException.userAction.actionIntent.intentSender
-        } else {
+        val intentSender = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                MediaStore.createWriteRequest(context.contentResolver, listOf(track.uri)).intentSender
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && securityException is RecoverableSecurityException) {
+                securityException.userAction.actionIntent.intentSender
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Не удалось запросить разрешение на запись для URI: ${track.uri}", e)
             null
         }
         if (intentSender != null) {
@@ -404,7 +405,6 @@ internal fun compressImageToFile(context: Context, sourceUri: Uri, destFile: Fil
             ) {
                 sampleSize *= 2
             }
-
             val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
             val raw = context.contentResolver.openInputStream(sourceUri)?.use {
                 BitmapFactory.decodeStream(it, null, decodeOptions)
@@ -421,7 +421,6 @@ internal fun compressImageToFile(context: Context, sourceUri: Uri, destFile: Fil
                 raw
             }
         }
-
         val opaqueBitmap = if (decodedBitmap.hasAlpha()) {
             val bg = createBitmap(decodedBitmap.width, decodedBitmap.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bg)

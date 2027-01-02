@@ -52,12 +52,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -72,7 +71,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,6 +84,9 @@ import sound.gplayeraudio.model.AudioTrack
 import sound.gplayeraudio.ui.components.TrackCoverImage
 import sound.gplayeraudio.ui.theme.appString
 import java.io.File
+import java.util.Locale
+import androidx.compose.ui.platform.LocalLocale
+
 
 @Composable
 internal fun PlaylistEditorScreen(
@@ -112,8 +113,10 @@ internal fun PlaylistEditorScreen(
     var editableTracks by remember(playlist.id) {
         mutableStateOf(initialTracks)
     }
+
     var selectedForRemoval by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var isAddSongsOpen by remember { mutableStateOf(false) }
 
     val hasUnsavedChanges by remember(playlist, name, description, selectedCoverUri, editableTracks) {
         derivedStateOf {
@@ -132,7 +135,7 @@ internal fun PlaylistEditorScreen(
         }
     }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = !isAddSongsOpen && !showDiscardDialog) {
         handleExitAttempt()
     }
 
@@ -160,7 +163,6 @@ internal fun PlaylistEditorScreen(
         )
     }
 
-    var isAddSongsOpen by remember { mutableStateOf(false) }
     var draggedItemId by remember { mutableStateOf<Long?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val settleOffset = remember { Animatable(0f) }
@@ -256,8 +258,6 @@ internal fun PlaylistEditorScreen(
                             }
                         )
                     }
-
-
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
@@ -579,11 +579,10 @@ private fun AddSongsToPlaylistSheet(
     onConfirmAdd: (List<AudioTrack>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Expanded,
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true
     )
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-
     val availableTracks = remember(allTracks, alreadyAddedIds) {
         allTracks.filterNot { it.id in alreadyAddedIds }
     }
@@ -618,9 +617,12 @@ private fun AddSongsToPlaylistSheet(
                         onConfirmAdd(chosen)
                     }
                 ) {
-                    @Suppress("DefaultLocale")
                     Text(
-                        text = String.format(LocalLocale.current.platformLocale, appString(R.string.add_count), selectedIds.size)
+                        text = String.format(
+                            LocalLocale.current.platformLocale,
+                            appString(R.string.add_count),
+                            selectedIds.size
+                        )
                     )
                 }
             }

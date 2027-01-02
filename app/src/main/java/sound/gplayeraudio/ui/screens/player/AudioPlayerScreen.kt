@@ -158,13 +158,7 @@ fun AudioPlayerScreen(
     }
     var scrubPosition by remember(activeTrack.id) { mutableStateOf<Long?>(null) }
 
-    LaunchedEffect(scrubPosition) {
-        val target = scrubPosition ?: return@LaunchedEffect
-        delay(100.milliseconds)
-        mediaController?.seekTo(target)
-        playbackPosition = target
-        scrubPosition = null
-    }
+
 
 
 
@@ -485,9 +479,18 @@ fun AudioPlayerScreen(
                         onValueChange = { percent ->
                             scrubPosition = (percent * duration).toLong()
                         },
+                        onValueChangeFinished = {
+                            val target = scrubPosition
+                            if (target != null) {
+                                currentMediaController?.seekTo(target)
+                                playbackPosition = target
+                            }
+                            scrubPosition = null
+                        },
                         style = sliderStyle,
                         isPlaying = isPlaying
                     )
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -986,7 +989,11 @@ fun AudioPlayerScreen(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "${appString(R.string.sleep_timer_off)} (${formatTime(sleepRemainingMillis)})",
+                                                text = "${appString(R.string.sleep_timer_off)} (${
+                                                    formatTime(
+                                                        sleepRemainingMillis
+                                                    )
+                                                })",
                                                 color = MaterialTheme.colorScheme.error,
                                                 fontWeight = FontWeight.SemiBold
                                             )
@@ -1001,7 +1008,11 @@ fun AudioPlayerScreen(
                                         },
                                         onClick = {
                                             SleepTimerManager.cancelTimer()
-                                            Toast.makeText(context, sleepTimerCanceledMsg, Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(
+                                                context,
+                                                sleepTimerCanceledMsg,
+                                                Toast.LENGTH_SHORT
+                                            ).show()
                                             isMoreMenuExpanded = false
                                             activeMenuPage = PlayerMenuPage.MAIN
                                         }
@@ -1011,11 +1022,8 @@ fun AudioPlayerScreen(
                                     )
                                 }
                                 sleepPresetMinutes.forEach { minutes ->
-                                    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-                                        ?: LocalLocale.current.platformLocale
-
                                     val label = String.format(
-                                        locale,
+                                        java.util.Locale.getDefault(),
                                         appString(R.string.sleep_timer_minutes),
                                         minutes
                                     )
@@ -1028,7 +1036,7 @@ fun AudioPlayerScreen(
                                             )
                                         },
                                         onClick = {
-                                            SleepTimerManager.startTimer(minutes)
+                                            SleepTimerManager.startTimer(context, minutes)
                                             Toast.makeText(
                                                 context,
                                                 String.format(

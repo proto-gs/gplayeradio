@@ -199,14 +199,12 @@ fun MiniPlayerAppearanceScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Slider(
-                        state = rememberSliderState(
-                            value = scale,
-                            trackRange = 0.75f..1.15f
-                        ),
+                        value = scale,
                         onValueChange = { rawValue ->
                             val stepped = (rawValue * 20).roundToInt() / 20f
                             onScaleChanged(stepped)
                         },
+                        valueRange = 0.75f..1.15f,
                         colors = SliderDefaults.colors(
                             thumbColor = MaterialTheme.colorScheme.primary,
                             activeTrackColor = MaterialTheme.colorScheme.primary,

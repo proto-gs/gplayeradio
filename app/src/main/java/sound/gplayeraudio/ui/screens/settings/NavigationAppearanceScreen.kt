@@ -380,11 +380,9 @@ fun NavigationAppearanceScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Slider(
-                        state = rememberSliderState(
-                            value = navScale,
-                            trackRange = 0.75f..1.15f
-                        ),
+                        value = navScale,
                         onValueChange = onNavScaleChanged,
+                        valueRange = 0.75f..1.15f,
                         colors = SliderDefaults.colors(
                             thumbColor = MaterialTheme.colorScheme.primary,
                             activeTrackColor = MaterialTheme.colorScheme.primary,

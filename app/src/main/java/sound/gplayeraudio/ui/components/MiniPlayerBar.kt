@@ -87,7 +87,7 @@ fun MiniPlayerBar(
                     y = (animatedOffsetY * 0.35f).roundToInt()
                 )
             }
-            .pointerInput(true) {
+            .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = {
                         dragOffsetX = 0f
@@ -95,9 +95,7 @@ fun MiniPlayerBar(
                     },
                     onDragEnd = {
                         val threshold = 60f
-                        if (abs(dragOffsetX) < 35f && abs(dragOffsetY) < 35f) {
-                            currentOnClick()
-                        } else if (abs(dragOffsetX) > abs(dragOffsetY)) {
+                        if (abs(dragOffsetX) > abs(dragOffsetY)) {
                             if (dragOffsetX < -threshold) {
                                 currentOnNext()
                             } else if (dragOffsetX > threshold) {
@@ -162,6 +160,7 @@ fun MiniPlayerBar(
                 if (animateTrackChange) {
                     AnimatedContent(
                         targetState = track,
+                        contentKey = { it.id },
                         transitionSpec = {
                             (slideInHorizontally(tween(250)) { it / 2 } + fadeIn(tween(250)))
                                 .togetherWith(

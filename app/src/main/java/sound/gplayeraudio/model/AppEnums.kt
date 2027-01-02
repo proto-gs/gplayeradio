@@ -68,11 +68,9 @@ enum class AppIconType(
     LIGHT(R.string.app_icon_light, ".MainActivityLight");
 
     fun resolveClassName(context: Context): String {
-        val basePackage = MainActivity::class.java.`package`?.name ?: context.packageName
-        return "$basePackage$aliasSuffix"
+        return "${context.packageName}$aliasSuffix"
     }
 }
-
 enum class NavigationStyle(@StringRes val titleRes: Int) {
     CAPSULE(R.string.nav_style_capsule),
     BOTTOM_BAR(R.string.nav_style_bottom_bar),
@@ -98,7 +96,9 @@ enum class MinTrackDurationFilter(val seconds: Int, @StringRes val titleRes: Int
     OFF(0, R.string.duration_filter_off),
     SEC_15(15, R.string.duration_filter_15s),
     SEC_30(30, R.string.duration_filter_30s),
-    SEC_60(60, R.string.duration_filter_60s)
+    SEC_60(60, R.string.duration_filter_60s);
+
+    val millis: Long get() = seconds * 1000L
 }
 
 enum class FolderFilterMode(@StringRes val titleRes: Int) {

@@ -207,13 +207,16 @@ private fun loadModernThumbnail(context: Context, trackUri: Uri, maxSize: Int): 
     }
 }
 
+private val ALBUM_ART_BASE_URI = "content://media/external/audio/albumart".toUri()
+
 private fun loadAlbumArtBitmap(context: Context, albumId: Long, maxSize: Int): Bitmap? {
     val albumArtUri = ContentUris.withAppendedId(
-        "content://media/external/audio/albumart".toUri(),
+        ALBUM_ART_BASE_URI,
         albumId
     )
     return decodeSampledUriBitmap(context, albumArtUri, maxSize = maxSize)
 }
+
 
 private fun extractEmbeddedCoverBitmap(context: Context, trackUri: Uri, maxSize: Int): Bitmap? {
     val retriever = MediaMetadataRetriever()

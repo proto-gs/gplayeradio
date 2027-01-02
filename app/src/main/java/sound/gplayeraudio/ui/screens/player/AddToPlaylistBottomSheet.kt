@@ -35,9 +35,10 @@ internal fun AddToPlaylistBottomSheet(
     track: AudioTrack,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Expanded
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true
     )
+
     val playlistsState by PlaylistsRepository.state.collectAsStateWithLifecycle()
     val isFavorite = playlistsState.favoriteTrackIds.contains(track.id)
     var isCreateDialogOpen by remember { mutableStateOf(false) }

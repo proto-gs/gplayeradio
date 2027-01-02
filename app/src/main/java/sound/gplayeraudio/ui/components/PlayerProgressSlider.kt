@@ -1,10 +1,9 @@
 package sound.gplayeraudio.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -14,8 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,11 +35,13 @@ fun PlayerProgressSlider(
     onValueChange: (Float) -> Unit,
     style: PlayerSliderStyle,
     isPlaying: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onValueChangeFinished: () -> Unit = {}
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val inactiveColor = MaterialTheme.colorScheme.surfaceVariant
     val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
     val wavePath = remember { Path() }
 
     val seekGestureModifier = Modifier.pointerInput(Unit) {
@@ -53,7 +54,10 @@ fun PlayerProgressSlider(
             while (true) {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) break
+                if (!change.pressed) {
+                    currentOnValueChangeFinished()
+                    break
+                }
                 change.consume()
                 if (size.width > 0) {
                     currentOnValueChange((change.position.x / size.width).coerceIn(0f, 1f))
@@ -65,12 +69,10 @@ fun PlayerProgressSlider(
     when (style) {
         PlayerSliderStyle.CLASSIC -> {
             Slider(
-                state = rememberSliderState(
-                    value = value.coerceIn(0f, 1f),
-                    trackRange = 0f..1f
-                ),
+                value = value.coerceIn(0f, 1f),
                 onValueChange = currentOnValueChange,
-                modifier = Modifier.fillMaxWidth(),
+                onValueChangeFinished = currentOnValueChangeFinished,
+                modifier = modifier.fillMaxWidth(),
                 colors = SliderDefaults.colors(
                     thumbColor = primaryColor,
                     activeTrackColor = primaryColor,
@@ -79,23 +81,27 @@ fun PlayerProgressSlider(
             )
         }
 
-
         PlayerSliderStyle.WAVY -> {
-            val currentPhase = if (isPlaying) {
-                val infiniteTransition = rememberInfiniteTransition(label = "WavePhase")
-                val phase by infiniteTransition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = (2f * PI).toFloat(),
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 1200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart
-                    ),
-                    label = "WavePhaseValue"
-                )
-                phase
-            } else {
-                0f
+            val wavePhase = remember { Animatable(0f) }
+
+            LaunchedEffect(isPlaying) {
+                if (isPlaying) {
+                    val twoPi = (2f * PI).toFloat()
+                    val startPhase = wavePhase.value % twoPi
+                    wavePhase.snapTo(startPhase)
+                    wavePhase.animateTo(
+                        targetValue = startPhase + twoPi,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 1200, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        )
+                    )
+                } else {
+                    wavePhase.stop()
+                }
             }
+
+            val currentPhase = wavePhase.value
 
             Canvas(
                 modifier = modifier

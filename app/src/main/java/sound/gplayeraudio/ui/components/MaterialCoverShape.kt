@@ -50,7 +50,7 @@ class MaterialCoverShape(private val shapeType: CoverShape) : Shape {
             }
             CoverShape.SQUIRCLE -> {
                 val exponent = 2.0 / 3.5
-                val steps = 120
+                val steps = 72
                 for (i in 0..steps) {
                     val t = 2.0 * PI * i / steps
                     val cosT = cos(t)
@@ -128,7 +128,7 @@ class MaterialCoverShape(private val shapeType: CoverShape) : Shape {
     private fun buildPolarWavePath(
         path: Path, cx: Float, cy: Float, r: Float, lobes: Int, depth: Float, offsetAngle: Double = 0.0
     ) {
-        val steps = 180
+        val steps = 90
         val baseR = r * (1f - depth)
         val amp = r * depth
         for (i in 0..steps) {

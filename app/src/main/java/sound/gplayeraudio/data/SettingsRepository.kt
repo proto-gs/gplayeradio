@@ -2,6 +2,7 @@ package sound.gplayeraudio.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +20,7 @@ import sound.gplayeraudio.model.NavigationStyle
 import sound.gplayeraudio.model.PlayerSliderStyle
 import sound.gplayeraudio.model.TrackSortOrder
 import sound.gplayeraudio.util.AppIconManager
-import androidx.core.content.edit
+import java.util.Locale
 
 data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.DARK,
@@ -88,8 +89,10 @@ object SettingsRepository {
         val sp = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = sp
 
-        val savedLang = sp.getString("app_language", AppLanguage.RUSSIAN.code)
-        val initialLang = AppLanguage.entries.find { it.code == savedLang } ?: AppLanguage.RUSSIAN
+        val systemLangCode = Locale.getDefault().language
+        val defaultLang = AppLanguage.entries.find { it.code == systemLangCode } ?: AppLanguage.RUSSIAN
+        val savedLang = sp.getString("app_language", defaultLang.code)
+        val initialLang = AppLanguage.entries.find { it.code == savedLang } ?: defaultLang
 
         _settings.value = AppSettings(
             themeMode = sp.getEnum("theme_mode", AppThemeMode.DARK),
@@ -152,9 +155,8 @@ object SettingsRepository {
             transform(current).also { updatedState = it }
         }
         val finalState = updatedState ?: return
-        prefs?.edit()?.apply {
+        prefs?.edit {
             persist(finalState)
-            apply()
         }
     }
 
@@ -186,12 +188,10 @@ object SettingsRepository {
             putStringSet("selected_folder_paths", state.selectedFolderPaths)
         }
     }
-
     fun setShowNotifRepeatButton(show: Boolean) =
         update({ it.copy(showNotifRepeatButton = show) }) {
             putBoolean("show_notif_repeat_button", show)
         }
-
     fun setShowNotifShuffleButton(show: Boolean) =
         update({ it.copy(showNotifShuffleButton = show) }) {
             putBoolean("show_notif_shuffle_button", show)
@@ -214,11 +214,8 @@ object SettingsRepository {
         }
     fun setThemeMode(mode: AppThemeMode) {
         update({ it.copy(themeMode = mode) }) { putString("theme_mode", mode.name) }
-        if (mode == AppThemeMode.SYSTEM) {
-            appContext?.let { App.applyAppNightMode(it, mode) }
-        }
+        appContext?.let { App.applyAppNightMode(it, mode) }
     }
-
 
     fun setUseDynamicColors(enabled: Boolean) =
         update({ it.copy(useDynamicColors = enabled) }) { putBoolean("use_dynamic_colors", enabled) }
@@ -226,12 +223,9 @@ object SettingsRepository {
         update({ it.copy(accentPalette = palette) }) { putString("accent_palette", palette.name) }
     fun setAppIconType(icon: AppIconType) {
         if (_settings.value.appIconType == icon) return
-        _settings.update { it.copy(appIconType = icon) }
-        prefs?.edit { putString("app_icon_type", icon.name) }
+        update({ it.copy(appIconType = icon) }) { putString("app_icon_type", icon.name) }
         appContext?.let { AppIconManager.applyIcon(it, icon) }
     }
-
-
     fun setUseShapedPlaceholders(enabled: Boolean) =
         update({ it.copy(useShapedPlaceholders = enabled) }) { putBoolean("use_shaped_placeholders", enabled) }
     fun setNavigationStyle(style: NavigationStyle) =
@@ -320,4 +314,5 @@ object SettingsRepository {
         val name = getString(key, default.name) ?: return default
         return enumValues<T>().firstOrNull { it.name == name } ?: default
     }
+
 }

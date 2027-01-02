@@ -51,6 +51,12 @@ android {
 
         buildConfigField(
             "String",
+            "POLL_SCRIPT_URL",
+            "\"${localProperties.getProperty("POLL_SCRIPT_URL") ?: ""}\""
+        )
+
+        buildConfigField(
+            "String",
             "SUPPORT_OZON_URL",
             "\"${localProperties.getProperty("SUPPORT_OZON_URL", "")}\""
         )
@@ -126,19 +132,25 @@ androidComponents {
 }
 tasks.configureEach {
     if (name == "bundleRelease") {
+        val vName = android.defaultConfig.versionName ?: "1.0"
+        val bundleDirProvider = layout.buildDirectory.dir("outputs/bundle/release")
         doLast {
-            val vName = android.defaultConfig.versionName ?: "1.0"
-            val bundleDir = layout.buildDirectory.dir("outputs/bundle/release").get().asFile
+            val bundleDir = bundleDirProvider.get().asFile
             val originalAab = File(bundleDir, "app-release.aab")
             val renamedAab = File(bundleDir, "gplayeraudio-$vName.aab")
             if (originalAab.exists()) {
-                originalAab.renameTo(renamedAab)
+                originalAab.copyTo(renamedAab, overwrite = true)
+                originalAab.delete()
             }
         }
     }
 }
 
+
 dependencies {
+    val ktorVersion = "3.0.3"
+    implementation("io.ktor:ktor-client-core:$ktorVersion")
+    implementation("io.ktor:ktor-client-android:$ktorVersion")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

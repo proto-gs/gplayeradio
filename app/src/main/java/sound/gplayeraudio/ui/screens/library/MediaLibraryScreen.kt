@@ -70,7 +70,7 @@ fun MediaLibraryScreen(
 ) {
     var isSortMenuExpanded by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-
+    val activeTrackId = activeTrack?.id
     LaunchedEffect(isSearchActive) {
         if (isSearchActive) {
             try {
@@ -258,7 +258,7 @@ fun MediaLibraryScreen(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = appString(R.string.no_music_found),
+                    text = appString(R.string.permission_required),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
@@ -271,15 +271,23 @@ fun MediaLibraryScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
+                    .padding(paddingValues)
+                    .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val emptyText = if (isSearchActive && searchQuery.isNotBlank()) {
+                    appString(R.string.nothing_found)
+                } else {
+                    appString(R.string.no_music_found)
+                }
                 Text(
-                    text = appString(R.string.no_music_found),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = emptyText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
             }
         } else {
+
             if (isGridView) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
@@ -299,7 +307,7 @@ fun MediaLibraryScreen(
                     items(tracks, key = { it.id }) { track ->
                         TrackGridItem(
                             track = track,
-                            isCurrent = activeTrack?.id == track.id,
+                            isCurrent = activeTrackId == track.id,
                             showCover = showTrackCovers,
                             useShapedPlaceholders = useShapedPlaceholders,
                             onClick = { onTrackSelected(track) }
@@ -323,7 +331,7 @@ fun MediaLibraryScreen(
                     items(tracks, key = { it.id }) { track ->
                         TrackListItem(
                             track = track,
-                            isCurrent = activeTrack?.id == track.id,
+                            isCurrent = activeTrackId == track.id,
                             showCover = showTrackCovers,
                             useShapedPlaceholders = useShapedPlaceholders,
                             onClick = { onTrackSelected(track) }
@@ -342,6 +350,7 @@ fun TrackListItem(
     useShapedPlaceholders: Boolean = false, // <--- добавить сюда
     onClick: () -> Unit
 ){
+    val formattedDuration = remember(track.duration) { formatTime(track.duration) }
 
     val containerColor = if (isCurrent) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
@@ -407,13 +416,15 @@ fun TrackListItem(
         }
         Spacer(modifier = Modifier.width(12.dp))
         Text(
-            text = formatTime(track.duration),
+            text = formattedDuration,
             color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal
         )
     }
 }
+
+
 @Composable
 private fun TrackGridItem(
     track: AudioTrack,
@@ -422,6 +433,7 @@ private fun TrackGridItem(
     useShapedPlaceholders: Boolean = false, // <--- добавить сюда
     onClick: () -> Unit
 ){
+    val formattedDuration = remember(track.duration) { formatTime(track.duration) }
 
     val containerColor = if (isCurrent) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
@@ -465,7 +477,7 @@ private fun TrackGridItem(
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = if (isCurrent) "▶ ${formatTime(track.duration)}" else track.artist,
+            text = if (isCurrent) "▶ $formattedDuration" else track.artist,
             color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             maxLines = 1,

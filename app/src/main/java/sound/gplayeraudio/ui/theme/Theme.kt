@@ -386,11 +386,29 @@ fun MonochromePlayerTheme(
         AppThemeMode.LIGHT -> false
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val colorScheme = if (useDynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val targetScheme = if (useDynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
         if (isDark) buildDarkPaletteScheme(accentPalette) else buildLightPaletteScheme(accentPalette)
     }
+
+    val animSpec = androidx.compose.animation.core.tween<Color>(durationMillis = 350)
+
+    val animatedColorScheme = targetScheme.copy(
+        primary = androidx.compose.animation.animateColorAsState(targetScheme.primary, animSpec, label = "primary").value,
+        onPrimary = androidx.compose.animation.animateColorAsState(targetScheme.onPrimary, animSpec, label = "onPrimary").value,
+        primaryContainer = androidx.compose.animation.animateColorAsState(targetScheme.primaryContainer, animSpec, label = "primaryContainer").value,
+        onPrimaryContainer = androidx.compose.animation.animateColorAsState(targetScheme.onPrimaryContainer, animSpec, label = "onPrimaryContainer").value,
+        secondary = androidx.compose.animation.animateColorAsState(targetScheme.secondary, animSpec, label = "secondary").value,
+        onSecondary = androidx.compose.animation.animateColorAsState(targetScheme.onSecondary, animSpec, label = "onSecondary").value,
+        background = androidx.compose.animation.animateColorAsState(targetScheme.background, animSpec, label = "background").value,
+        onBackground = androidx.compose.animation.animateColorAsState(targetScheme.onBackground, animSpec, label = "onBackground").value,
+        surface = androidx.compose.animation.animateColorAsState(targetScheme.surface, animSpec, label = "surface").value,
+        onSurface = androidx.compose.animation.animateColorAsState(targetScheme.onSurface, animSpec, label = "onSurface").value,
+        surfaceVariant = androidx.compose.animation.animateColorAsState(targetScheme.surfaceVariant, animSpec, label = "surfaceVariant").value,
+        onSurfaceVariant = androidx.compose.animation.animateColorAsState(targetScheme.onSurfaceVariant, animSpec, label = "onSurfaceVariant").value,
+    )
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -413,7 +431,7 @@ fun MonochromePlayerTheme(
     }
 
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = animatedColorScheme,
         content = content
     )
 }

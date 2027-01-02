@@ -81,6 +81,7 @@ internal fun OpenedPlaylistDetailContent(
     val coverTrack = meta.tracks.firstOrNull()
     val hasTracks = meta.tracks.isNotEmpty()
     val customPlaylist = meta.customPlaylist
+    val activeTrackId = activeTrack?.id
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -324,7 +325,7 @@ internal fun OpenedPlaylistDetailContent(
                     ) {
                         TrackListItem(
                             track = track,
-                            isCurrent = activeTrack?.id == track.id,
+                            isCurrent = activeTrackId == track.id,
                             showCover = showTrackCovers,
                             useShapedPlaceholders = useShapedPlaceholders,
                             onClick = { onPlayTracksList(meta.tracks, index) }

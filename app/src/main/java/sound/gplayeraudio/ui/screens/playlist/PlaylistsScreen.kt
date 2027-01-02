@@ -1,5 +1,6 @@
 package sound.gplayeraudio.ui.screens.playlist
 
+import android.annotation.SuppressLint
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -83,9 +84,11 @@ import sound.gplayeraudio.ui.theme.appString
 import java.io.File
 import java.util.Locale
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.ui.platform.LocalLocale
 
 private const val SMART_PLAYLIST_LIMIT = 25
 
+@SuppressLint("NonObservableLocale")
 @Composable
 fun PlaylistsScreen(
     allTracks: List<AudioTrack>,
@@ -291,7 +294,7 @@ fun PlaylistsScreen(
                         IconButton(onClick = { onViewTypeChanged(!isGridView) }) {
                             Icon(
                                 imageVector = if (isGridView) Icons.AutoMirrored.Filled.List else Icons.Default.GridView,
-                                contentDescription = null,
+                                contentDescription = appString(R.string.change_view),
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -360,9 +363,11 @@ fun PlaylistsScreen(
                         gridItems(playlistsState.playlists, key = { it.id }) { playlist ->
                             val existingTracks = playlist.trackIds.mapNotNull { tracksById[it] }
                             val firstTrack = existingTracks.firstOrNull()
-                            val customCoverUri = playlist.customCoverPath
-                                ?.takeIf { it.isNotEmpty() }
-                                ?.let { Uri.fromFile(File(it)) }
+                            val customCoverUri = remember(playlist.customCoverPath) {
+                                playlist.customCoverPath
+                                    ?.takeIf { it.isNotEmpty() }
+                                    ?.let { Uri.fromFile(File(it)) }
+                            }
                             UserPlaylistGridCard(
                                 playlist = playlist,
                                 tracksCountText = formatLocalizedTracksCount(existingTracks.size),
@@ -418,9 +423,11 @@ fun PlaylistsScreen(
                         items(playlistsState.playlists, key = { it.id }) { playlist ->
                             val existingTracks = playlist.trackIds.mapNotNull { tracksById[it] }
                             val firstTrack = existingTracks.firstOrNull()
-                            val customCoverUri = playlist.customCoverPath
-                                ?.takeIf { it.isNotEmpty() }
-                                ?.let { Uri.fromFile(File(it)) }
+                            val customCoverUri = remember(playlist.customCoverPath) {
+                                playlist.customCoverPath
+                                    ?.takeIf { it.isNotEmpty() }
+                                    ?.let { Uri.fromFile(File(it)) }
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -539,7 +546,7 @@ fun PlaylistsScreen(
                     is OpenedPlaylistView.Favorites -> OpenedPlaylistMeta(
                         title = appString(R.string.favorites),
                         subtitle = String.format(
-                            Locale.getDefault(),
+                            LocalLocale.current.platformLocale,
                             appString(R.string.auto_playlist_subtitle),
                             formatLocalizedTracksCount(favoriteTracks.size)
                         ),
@@ -552,7 +559,7 @@ fun PlaylistsScreen(
                     is OpenedPlaylistView.RecentlyAdded -> OpenedPlaylistMeta(
                         title = appString(R.string.recently_added),
                         subtitle = String.format(
-                            Locale.getDefault(),
+                            LocalLocale.current.platformLocale,
                             appString(R.string.auto_playlist_subtitle),
                             formatLocalizedTracksCount(recentlyAddedTracks.size)
                         ),
@@ -565,7 +572,7 @@ fun PlaylistsScreen(
                     is OpenedPlaylistView.MostPlayed -> OpenedPlaylistMeta(
                         title = appString(R.string.most_played),
                         subtitle = String.format(
-                            Locale.getDefault(),
+                            LocalLocale.current.platformLocale,
                             appString(R.string.auto_playlist_subtitle),
                             formatLocalizedTracksCount(mostPlayedTracks.size)
                         ),
@@ -584,7 +591,7 @@ fun PlaylistsScreen(
                         OpenedPlaylistMeta(
                             title = pl?.name ?: "",
                             subtitle = String.format(
-                                Locale.getDefault(),
+                                LocalLocale.current.platformLocale,
                                 appString(R.string.my_playlist_subtitle),
                                 formatLocalizedTracksCount(resolved.size)
                             ),

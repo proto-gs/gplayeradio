@@ -250,7 +250,7 @@ fun EqualizerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     eqState.bandLevels.forEachIndexed { index, levelMb ->
-                        val freqHz = eqState.centerFreesHz.getOrElse(index) { 0 }
+                        val freqHz = eqState.centerFreqsHz.getOrElse(index) { 0 }
                         EqualizerBandColumn(
                             freqLabel = formatFrequency(freqHz),
                             levelMb = levelMb,

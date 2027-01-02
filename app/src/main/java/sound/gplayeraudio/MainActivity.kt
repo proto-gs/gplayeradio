@@ -36,7 +36,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sound.gplayeraudio.audio.AudioEqualizerManager
 import sound.gplayeraudio.audio.PlaybackManager
 import sound.gplayeraudio.data.PlaylistsRepository
@@ -48,25 +52,29 @@ import sound.gplayeraudio.ui.theme.LocalAppResources
 import sound.gplayeraudio.ui.theme.MonochromePlayerTheme
 import sound.gplayeraudio.ui.theme.appString
 import java.util.Locale
+import android.app.Activity
+import android.app.ActivityManager
+import android.graphics.BitmapFactory
+import sound.gplayeraudio.model.AppIconType
 
 class MainActivity : ComponentActivity() {
-    @Volatile
-    private var isUiReady = false
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         val appCtx = applicationContext
         SettingsRepository.init(appCtx)
 
-        val splashScreen = installSplashScreen()
-        splashScreen.setKeepOnScreenCondition { !isUiReady }
-
+        installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        PlaylistsRepository.init(appCtx)
-        AudioEqualizerManager.init(appCtx)
-        PlaybackManager.connect(appCtx)
+        lifecycleScope.launch(Dispatchers.IO) {
+            PlaylistsRepository.init(appCtx)
+            AudioEqualizerManager.init(appCtx)
+            withContext(Dispatchers.Main) {
+                PlaybackManager.connect(appCtx)
+            }
+        }
 
         setContent {
             val context = LocalContext.current
@@ -88,6 +96,45 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(appLocale) {
                 Locale.setDefault(appLocale)
             }
+
+            LaunchedEffect(settings.appIconType) {
+                val activity = context as? Activity ?: return@LaunchedEffect
+                val iconRes = when (settings.appIconType) {
+                    AppIconType.LIGHT -> R.mipmap.ic_launcher_light
+                    AppIconType.DARK -> R.mipmap.ic_launcher
+                }
+                val iconBitmap = withContext(Dispatchers.Default) {
+                    val drawable = ContextCompat.getDrawable(activity, iconRes) ?: return@withContext null
+                    val size = (48 * activity.resources.displayMetrics.density).toInt().coerceAtLeast(96)
+                    val bitmap = android.graphics.Bitmap.createBitmap(
+                        size,
+                        size,
+                        android.graphics.Bitmap.Config.ARGB_8888
+                    )
+                    val canvas = android.graphics.Canvas(bitmap)
+                    drawable.setBounds(0, 0, canvas.width, canvas.height)
+                    drawable.draw(canvas)
+                    bitmap
+                }
+                if (iconBitmap != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        activity.setTaskDescription(
+                            ActivityManager.TaskDescription.Builder()
+                                .setLabel(activity.getString(R.string.app_name))
+                                .setIcon(iconRes)
+                                .build()
+                        )
+                    }
+                    @Suppress("DEPRECATION")
+                    activity.setTaskDescription(
+                        ActivityManager.TaskDescription(
+                            activity.getString(R.string.app_name),
+                            iconBitmap
+                        )
+                    )
+                }
+            }
+
 
             CompositionLocalProvider(LocalAppResources provides localizedResources) {
                 MonochromePlayerTheme(
@@ -299,9 +346,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                }
-                SideEffect {
-                    isUiReady = true
                 }
             }
         }

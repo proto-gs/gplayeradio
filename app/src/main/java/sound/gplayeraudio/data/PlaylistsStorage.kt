@@ -83,7 +83,6 @@ object PlaylistsRepository {
         saveToDiskAsync()
     }
 
-
     fun createPlaylist(name: String, initialTrackId: Long? = null): UserPlaylist? {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
@@ -115,7 +114,6 @@ object PlaylistsRepository {
         }
         saveToDiskAsync()
     }
-
 
     fun updatePlaylist(
         context: Context,
@@ -210,7 +208,6 @@ object PlaylistsRepository {
         }
         saveToDiskAsync()
     }
-
 
     private fun loadFromDisk() {
         val ctx = appContext ?: return
@@ -341,7 +338,7 @@ object PlaylistsRepository {
                             }
                             writer.endArray()
                             writer.name("playCounts").beginObject()
-                            snapshot.playCounts.forEach { [id, count] ->
+                            snapshot.playCounts.forEach { (id, count) ->
                                 if (count > 0) {
                                     writer.name(id.toString()).value(count)
                                 }

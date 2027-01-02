@@ -3,21 +3,27 @@ package sound.gplayeraudio.audio
 import android.content.Context
 import android.media.audiofx.Equalizer
 import android.util.Log
+import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
-import androidx.core.content.edit
 
 private const val TAG = "AudioEqualizerManager"
 private const val PREFS_NAME = "equalizer_settings"
+private const val KEY_ENABLED = "eq_enabled"
+private const val KEY_PRESET_PREFIX = "eq_preset_idx_"
+private const val KEY_BANDS_PREFIX = "eq_bands_"
+private const val KEY_BANDS_LEGACY = "eq_bands"
+
 private const val EQUALIZER_PRIORITY = 0
 private const val SAVE_DEBOUNCE_MS = 400L
 
@@ -26,7 +32,7 @@ data class EqualizerUiState(
     val isAvailable: Boolean = true,
     val hasControl: Boolean = true,
     val bandLevels: List<Int> = listOf(0, 0, 0, 0, 0),
-    val centerFreesHz: List<Int> = listOf(60, 230, 910, 3600, 14000),
+    val centerFreqsHz: List<Int> = listOf(60, 230, 910, 3600, 14000),
     val minLevelMb: Int = -1500,
     val maxLevelMb: Int = 1500,
     val presets: List<String> = emptyList(),
@@ -39,7 +45,6 @@ object AudioEqualizerManager {
     private var appContext: Context? = null
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
-
     private var saveJob: Job? = null
 
     private val _state = MutableStateFlow(EqualizerUiState())
@@ -72,7 +77,7 @@ object AudioEqualizerManager {
             val minMb = range[0].toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             val maxMb = range[1].toInt().coerceIn(minMb, Short.MAX_VALUE.toInt())
 
-            val frees = (0 until bandsCount).map { i ->
+            val freqs = (0 until bandsCount).map { i ->
                 eq.getCenterFreq(i.toShort()) / 1000
             }
 
@@ -80,7 +85,6 @@ object AudioEqualizerManager {
             val presetNames = (0 until presetsCount).map { i ->
                 eq.getPresetName(i.toShort())
             }
-
 
             loadSavedPreferences(bandsCount)
             val savedState = _state.value
@@ -139,7 +143,7 @@ object AudioEqualizerManager {
                     isAvailable = true,
                     hasControl = controlGranted,
                     bandLevels = restoredLevels,
-                    centerFreesHz = frees,
+                    centerFreqsHz = freqs,
                     minLevelMb = minMb,
                     maxLevelMb = maxMb,
                     presets = presetNames,
@@ -148,7 +152,7 @@ object AudioEqualizerManager {
             }
 
             if (validPresetIndex != savedState.selectedPresetIndex) {
-                scheduleSavePreferences()
+                scheduleSavePreferences(immediate = true)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Не удалось инициализировать системный эквалайзер", e)
@@ -169,7 +173,6 @@ object AudioEqualizerManager {
         } catch (_: Exception) {
             false
         }
-
 
         _state.update { it.copy(isEnabled = enabled, hasControl = controlGranted) }
         scheduleSavePreferences(immediate = true)
@@ -249,11 +252,11 @@ object AudioEqualizerManager {
 
     private fun loadSavedPreferences(bandsCount: Int) {
         val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) ?: return
-        val enabled = prefs.getBoolean("eq_enabled", false)
-        val presetIdx = prefs.getInt("eq_preset_idx_$bandsCount", -1)
+        val enabled = prefs.getBoolean(KEY_ENABLED, false)
+        val presetIdx = prefs.getInt("$KEY_PRESET_PREFIX$bandsCount", -1)
 
-        val bandsStr = prefs.getString("eq_bands_$bandsCount", null)
-            ?: if (bandsCount == 5) prefs.getString("eq_bands", null) else null
+        val bandsStr = prefs.getString("$KEY_BANDS_PREFIX$bandsCount", null)
+            ?: if (bandsCount == 5) prefs.getString(KEY_BANDS_LEGACY, null) else null
 
         val parsed = bandsStr
             ?.split(",")
@@ -273,22 +276,24 @@ object AudioEqualizerManager {
 
     private fun scheduleSavePreferences(immediate: Boolean = false) {
         saveJob?.cancel()
-        val snapshot = _state.value
-        val bandsCount = snapshot.bandLevels.size
         saveJob = ioScope.launch {
             if (!immediate) {
                 delay(SAVE_DEBOUNCE_MS.milliseconds)
             }
+            ensureActive() // Защита от записи устаревших данных при отмене
+
+            val snapshot = _state.value
+            val bandsCount = snapshot.bandLevels.size
             val prefs = appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 ?: return@launch
+
             prefs.edit {
-                putBoolean("eq_enabled", snapshot.isEnabled)
-                    .putInt("eq_preset_idx_$bandsCount", snapshot.selectedPresetIndex)
-                    .putString("eq_bands_$bandsCount", snapshot.bandLevels.joinToString(","))
-                }
+                putBoolean(KEY_ENABLED, snapshot.isEnabled)
+                putInt("$KEY_PRESET_PREFIX$bandsCount", snapshot.selectedPresetIndex)
+                putString("$KEY_BANDS_PREFIX$bandsCount", snapshot.bandLevels.joinToString(","))
+            }
         }
     }
-
     private fun releaseEqualizerOnly() {
         try {
             equalizer?.release()

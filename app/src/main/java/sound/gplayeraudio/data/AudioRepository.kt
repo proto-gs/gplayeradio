@@ -36,11 +36,13 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
         MediaStore.Audio.Media.TITLE,
         MediaStore.Audio.Media.ARTIST,
         MediaStore.Audio.Media.DURATION,
-        MediaStore.Audio.Media.ALBUM_ID,
-        MediaStore.Audio.Media.DATA
+        MediaStore.Audio.Media.ALBUM_ID
     )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         projectionList.add(MediaStore.Audio.Media.RELATIVE_PATH)
+    } else {
+        @Suppress("DEPRECATION")
+        projectionList.add(MediaStore.Audio.Media.DATA)
     }
 
     val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
@@ -64,9 +66,15 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
             val artistColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST)
             val durationColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
             val albumIdColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
-            val dataColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
+
             val relPathColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
+            } else {
+                -1
+            }
+            @Suppress("DEPRECATION")
+            val dataColumn = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
             } else {
                 -1
             }
@@ -80,13 +88,12 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
                 val duration = if (durationColumn != -1) cursor.getLong(durationColumn) else 0L
                 val albumId = if (albumIdColumn != -1) cursor.getLong(albumIdColumn) else 0L
 
-                val fullPath = if (dataColumn != -1) cursor.getString(dataColumn) ?: "" else ""
-                val fromData = if (fullPath.isNotBlank()) File(fullPath).parent ?: "" else ""
-                val folderPath = if (fromData.isNotEmpty()) {
-                    fromData
-                } else if (relPathColumn != -1) {
+                val folderPath = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && relPathColumn != -1) {
                     val rel = (cursor.getString(relPathColumn) ?: "").trim('/')
                     if (rel.isNotEmpty()) "$externalRoot/$rel" else externalRoot
+                } else if (dataColumn != -1) {
+                    val fullPath = cursor.getString(dataColumn) ?: ""
+                    if (fullPath.isNotBlank()) File(fullPath).parent ?: "" else ""
                 } else {
                     ""
                 }
@@ -121,7 +128,6 @@ fun fetchLocalAudioTracks(context: Context): List<AudioTrack> {
     }
 
     return applyOverridesToTracks(context, tracks)
-
 }
 
 fun saveTracksToStorage(context: Context, tracks: List<AudioTrack>) {
@@ -207,10 +213,13 @@ fun loadTracksFromStorage(context: Context): List<AudioTrack> {
             }
         }
     } catch (e: Exception) {
-        Log.e(TAG, "Ошибка чтения кеша треков, файл может быть поврежден", e)
+        Log.e(TAG, "Ошибка чтения кеша треков, удаляем поврежденный файл", e)
+        try {
+            file.delete()
+        } catch (_: Exception) {
+        }
     }
     return applyOverridesToTracks(context, result)
-
 }
 
 internal fun atomicReplaceFile(tempFile: File, targetFile: File) {
@@ -224,7 +233,6 @@ internal fun atomicReplaceFile(tempFile: File, targetFile: File) {
             )
             return
         } catch (_: Exception) {
-
         }
     }
     if (!tempFile.renameTo(targetFile)) {

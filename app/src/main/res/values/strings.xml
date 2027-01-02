@@ -324,4 +324,36 @@
     <string name="discard_changes_message">Есть несохранённые изменения. Выйти без сохранения?</string>
     <string name="discard">Выйти</string>
     <string name="keep_editing">Остаться</string>
+    <string name="about_poll_title">Пройти опрос</string>
+    <string name="about_poll_subtitle">Необязательно</string>
+    <string name="poll_sheet_title">Опрос</string>
+    <string name="poll_note_title">Примечание</string>
+    <string name="poll_note_text">Этот опрос был создан мною с целью получить дальнейшее осведомление к развитию плеера. Опрос полностью анонимный.\n\nВсего в нём 5 вопросов: 1 тестовый и 4 развёрнутых. Времени займет меньше 5 минут.\n\nОтветьте хотя бы на 1 вопрос, остальное можете пропустить (по желанию). Отвечайте честно своим мнением. После завершения опрос можно пройти повторно сколько угодно раз.</string>
+    <string name="poll_start_button">Начать опрос</string>
+    <string name="poll_q1_title">Вы бы хотели увидеть новое приложение с такой же подачей, как в gplayeraudio?</string>
+    <string name="poll_q1_desc">Будет создано новое приложение, где уже локально будут храниться видео, его название — gplayervideo</string>
+    <string name="poll_q1_opt_yes">Да</string>
+    <string name="poll_q1_opt_no">Нет</string>
+    <string name="poll_next_button">Далее</string>
+    <string name="poll_skip_button">Пропустить</string>
+    <string name="poll_step_format">Вопрос %1$d из 5</string>
+    <string name="poll_q2_title">Что бы вы хотели добавить в приложении?</string>
+    <string name="poll_q2_desc">Опишите свою точку зрения до 5000 символов</string>
+    <string name="poll_input_hint">Напишите ваш ответ здесь…</string>
+    <string name="poll_q3_title">Что бы вы не хотели видеть в приложении (или если это уже есть в приложении)?</string>
+    <string name="poll_q3_desc">Опишите свою точку зрения до 5000 символов</string>
+    <string name="poll_exit_dialog_title">Завершить опрос?</string>
+    <string name="poll_exit_dialog_message">Опрос придётся начать заново, ничего не сохранится.</string>
+    <string name="poll_exit_confirm">Завершить</string>
+    <string name="poll_q4_title">Есть ли в приложении баги, недочёты, шероховатости или что-то плохо работает?</string>
+    <string name="poll_q4_desc">Опишите свою точку зрения до 5000 символов</string>
+    <string name="poll_q5_title">Что вам больше всего нравится в gplayeraudio, насколько удобен дизайн и чего не хватает по сравнению с другими плеерами?</string>
+    <string name="poll_q5_desc">Опишите свою точку зрения до 5000 символов</string>
+    <string name="poll_submit_button">Отправить</string>
+    <string name="poll_thanks_title">Спасибо за пройденный опрос!</string>
+    <string name="poll_thanks_desc">Для вас это заняло немного времени, а для меня будет видно, нравится ли вам приложение или нет. Так вы мне поможете сделать gplayeraudio ещё лучше.\n\nЕсли вы хотите оценить приложение, то вы это можете сделать — написать отзыв в том сторе, где вы его скачали:</string>
+    <string name="poll_close_button">Закрыть</string>
+    <string name="poll_send_error">Не удалось отправить. Проверьте подключение к интернету.</string>
+    <string name="nothing_found">Ничего не найдено</string>
+
 </resources>
